@@ -30,7 +30,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      VOLSYNC_CAPACITY: 2Gi
+      VOLSYNC_CAPACITY: 5Gi
       VOLSYNC_MINUTE: "28"
       VOLSYNC_B2_MINUTE: "54"
       VOLSYNC_STORAGECLASS: ceph-block
