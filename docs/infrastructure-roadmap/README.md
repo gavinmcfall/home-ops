@@ -160,7 +160,7 @@ To be scoped. Initial candidates:
 | 4 | Electrify gas appliances | Open, likely yes | HPWH almost certainly worth it standalone; cooktop is preference-driven |
 | 5 | 5G modem: U5G Max Outdoor vs Peplink BR1 Pro 5G | Leaning U5G | NZ carrier cert risk; pragmatic plan is buy U5G, fallback to Peplink if it doesn't attach |
 | 6 | Stay on Contact Energy or switch retailer | Open | Octopus NZ may give better TOU + buy-back if solar happens |
-| 7 | Stay on Bigpipe or switch ISP | Open | Bigpipe = no IPv6, but otherwise fine. 2degrees / Voyager would give IPv6 if that matters |
+| 7 | Stay on Bigpipe or switch ISP | Drafted | 4 Gbps Hyperfibre + 10G LAN planned for 2027: [hyperfibre-10g-2027.md](hyperfibre-10g-2027.md) |
 
 ---
 
