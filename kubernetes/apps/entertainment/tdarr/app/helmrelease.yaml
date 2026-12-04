@@ -42,7 +42,7 @@ spec:
               # publishes 2.50.02 - do NOT pair it with a 2.50.01 server.
               # Upstream stopped cutting GitHub releases in 2020, so version
               # truth is the registry tag list, not `gh release list`.
-              tag: 2.50.01@sha256:67d6a456d3c7963d2bc50318275843015af76e1f4dced3b1c5a91f8874d230bf
+              tag: 3.11.00@sha256:c6af95b1f9392d0590fbc7a0ff97f6c208ca1f3e5cc770d0c6fec5785c23caf9
             env:
               TZ: ${TIMEZONE}
               # s6-overlay image: starts as root, drops to PUID/PGID.
