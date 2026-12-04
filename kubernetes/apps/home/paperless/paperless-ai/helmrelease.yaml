@@ -25,7 +25,7 @@ spec:
               repository: docker.io/clusterzx/paperless-ai
               # A version tag, not `latest`: on `latest` a major release shows up as
               # a digest bump with no changelog (4.0.0 did, as #3044).
-              tag: v4.7.0@sha256:eff2134eab69ddfb8ead0c768687a4df22d964ab4b51b3fa5c1b1bac8cb10e5d
+              tag: 4.9.1@sha256:465869dd1a2803cbae9da8f383d903c2a4f30fcebffc470abbfdd612ecae9359
             env:
               TZ: ${TIMEZONE}
               # Behind the Envoy gateway: one proxy hop, so the login rate limit
