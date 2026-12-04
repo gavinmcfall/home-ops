@@ -129,7 +129,7 @@ spec:
             image:
               repository: ghcr.io/haveagitgat/tdarr_node
               # Must match the server tag above.
-              tag: 2.50.01@sha256:f924f71c5cfeb2befdd3ded539abc3b9ae149ee24430f24b4e5240122a507113
+              tag: 3.11.00@sha256:02fc2fc17c29165297111604de3a5c362d831f7f63061f65e9052eec1dbdf66d
             env:
               TZ: ${TIMEZONE}
               PUID: "568"
