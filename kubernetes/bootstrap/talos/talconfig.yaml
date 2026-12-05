@@ -132,3 +132,4 @@ controlPlane:
     - "@./patches/controller/disable-admission-controller.yaml"
     - "@./patches/controller/etcd.yaml"
     - "@./patches/controller/feature-gates.yaml"
+    - "@./patches/controller/kube-apiserver-ingress.yaml"
