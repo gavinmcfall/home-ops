@@ -38,7 +38,7 @@ spec:
             env:
               TZ: ${TIMEZONE}
               ND_DATAFOLDER: /data
-              ND_MUSICFOLDER: /media/music
+              ND_MUSICFOLDER: /media/Library/Music
               ND_PORT: &port 4533
               ND_SCANSCHEDULE: 30m
               ND_LOGLEVEL: info

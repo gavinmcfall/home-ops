@@ -62,6 +62,9 @@ spec:
 
               PAPERLESS_PORT: &port 8000
               PAPERLESS_URL: https://paperless.${SECRET_DOMAIN}
+              # paperless-ai and paperless-gpt call the API by service name; since 3.5
+              # only the PAPERLESS_URL host and localhost are accepted unless listed here.
+              PAPERLESS_ALLOWED_HOSTS: paperless.home.svc.cluster.local
               PAPERLESS_ENABLE_HTTP_REMOTE_USER: 'true'
               PAPERLESS_SOCIAL_AUTO_SIGNUP: "true"
               PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS: "true"
