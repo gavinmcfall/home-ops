@@ -1,0 +1,26 @@
+# Keep Kubernetes API traffic off the Ceph VLAN.
+#
+# KubePrism (127.0.0.1:7445, used by the kubelet and Cilium) balances across
+# every routed address that cluster discovery reports for each control-plane
+# node. That includes the bond1.100 Ceph addresses 10.99.100.10x, and Talos has
+# no setting to leave a subnet out. When the USW Aggregation switch rebooted on
+# 2026-12-06, connections pinned to another node's 10.99.100.x address hung:
+# kubelet lease renewals on stanton-01 and stanton-02 failed for ~20 s and the
+# cilium-operator leader failed its liveness probe and restarted.
+#
+# This drops API traffic that arrives from 10.99.100.0/24, so KubePrism's health
+# checks mark those endpoints down and it uses the 10.90.3.x, IPv6, VIP and
+# localhost endpoints instead. A node reaching its own address arrives on `lo`,
+# which Talos always accepts. IPv6 must be listed: a rule with only IPv4 subnets
+# drops all IPv6 traffic to the port.
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: kubernetes-api-ingress
+portSelector:
+  ports:
+    - 6443
+  protocol: tcp
+ingress:
+  - subnet: 0.0.0.0/0
+    except: 10.99.100.0/24
+  - subnet: ::/0

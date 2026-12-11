@@ -11,11 +11,14 @@ spec:
         - alert: SmartDeviceHighTemperature
           annotations:
             summary: Mounted drive {{ $labels.device }} on device {{ $labels.instance }}
-              has a temperature higher than 65°C.
+              has a temperature higher than 70°C.
           # Only the live reading. smartctl_exporter v0.15 adds the drive's
           # own limits as extra series on this metric (op_limit_max,
-          # critical_limit_max, around 80-84), which would always be > 65.
-          expr: smartctl_device_temperature{temperature_type="current"} > 65
+          # critical_limit_max, around 80-84), which would always be > 70.
+          # 70 not 65: the stanton NVMe drives sit at 60-63°C normally and
+          # 65-66°C while the node's iGPU runs Tdarr transcodes, which is still
+          # 14°C under the drives' own 80°C throttle point (op_limit_max).
+          expr: smartctl_device_temperature{temperature_type="current"} > 70
           for: 15m
           labels:
             severity: critical

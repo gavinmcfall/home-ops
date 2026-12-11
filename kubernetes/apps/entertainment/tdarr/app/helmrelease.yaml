@@ -9,7 +9,7 @@ spec:
   chart:
     spec:
       chart: app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -93,7 +93,7 @@ spec:
                 spec:
                   failureThreshold: 30
                   periodSeconds: 10
-            securityContext:
+            securityContext: &securityContext
               # Deliberate deviation from the usual non-root profile: this is an
               # s6-overlay (LinuxServer-style) image and cannot start
               # unprivileged. Same compromise as home/calibre-web-automated.
@@ -111,6 +111,57 @@ spec:
               limits:
                 gpu.intel.com/i915: 1
                 memory: 8Gi
+        pod:
+          nodeSelector:
+            # One physical iGPU per node, shared three ways (sharedDevNum: 3).
+            # stanton-02's GPU is shared with immich; plex owns stanton-03's.
+            kubernetes.io/hostname: stanton-02
+            intel.feature.node.kubernetes.io/gpu: "true"
+      # Second Tdarr node on stanton-01, whose iGPU is otherwise idle. QSV is
+      # the bottleneck, not CPU: on stanton-02 two GPU workers make ~190 fps
+      # combined and a third only adds ~6%, so throughput scales with GPUs.
+      # stanton-03 stays out of it: that GPU serves Plex playback.
+      node:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/haveagitgat/tdarr_node
+              # Must match the server tag above.
+              tag: 2.50.01@sha256:f924f71c5cfeb2befdd3ded539abc3b9ae149ee24430f24b4e5240122a507113
+            env:
+              TZ: ${TIMEZONE}
+              PUID: "568"
+              PGID: "568"
+              UMASK: "002"
+              serverURL: http://tdarr.entertainment.svc.cluster.local:8266
+              serverIP: tdarr.entertainment.svc.cluster.local
+              serverPort: *serverPort
+              inContainer: "true"
+              nodeName: stanton-01
+              ffmpegVersion: "7"
+              maxLogSizeMB: "10"
+              transcodegpuWorkers: "2"
+              transcodecpuWorkers: "0"
+              healthcheckgpuWorkers: "0"
+              healthcheckcpuWorkers: "0"
+            # Supplies `apiKey` (auth is on; the node cannot register without it).
+            envFrom:
+              - secretRef:
+                  name: tdarr-secret
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 200m
+                memory: 1Gi
+              limits:
+                gpu.intel.com/i915: 1
+                memory: 6Gi
+        pod:
+          nodeSelector:
+            kubernetes.io/hostname: stanton-01
+            intel.feature.node.kubernetes.io/gpu: "true"
     defaultPodOptions:
       securityContext:
         runAsUser: 0
@@ -122,13 +173,6 @@ spec:
         # 10000 = the shared media group used across the media stack.
         supplementalGroups: [44, 10000]
         seccompProfile: {type: RuntimeDefault}
-      nodeSelector:
-        # Pinned to stanton-02: sharedDevNum is 3, so each node has ONE physical
-        # iGPU shared three ways. immich holds a slot on stanton-01 and plex on
-        # stanton-03; stanton-02's GPU is idle. Pinning also keeps transcodes off
-        # the node serving Plex playback.
-        kubernetes.io/hostname: stanton-02
-        intel.feature.node.kubernetes.io/gpu: "true"
     service:
       app:
         controller: tdarr
@@ -158,11 +202,14 @@ spec:
     persistence:
       config:
         existingClaim: *app
-        globalMounts:
-          - path: /app/server
-            subPath: server
-          - path: /app/configs
-            subPath: configs
+        # Server only: the RWO claim lives on stanton-02 and the node keeps no state.
+        advancedMounts:
+          tdarr:
+            app:
+              - path: /app/server
+                subPath: server
+              - path: /app/configs
+                subPath: configs
       logs:
         type: emptyDir
         globalMounts:
