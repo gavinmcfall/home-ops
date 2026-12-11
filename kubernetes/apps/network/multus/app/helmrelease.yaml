@@ -55,7 +55,7 @@ spec:
           cni-installer:
             image:
               repository: ghcr.io/angelnu/cni-plugins
-              tag: 1.10.0@sha256:46b2902fdcfc24c9692f20865e61d1e9bab0a104b20e96ec8f90150aeaaf4e8b
+              tag: 1.10.0@sha256:7bf3300a4f8530954acf5226ef0861742112d7d0a5ef945fab2cd4fcd9a17dc4
     cni:
       logLevel: error
       paths:

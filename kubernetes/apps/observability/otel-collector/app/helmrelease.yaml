@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: opentelemetry-collector
-      version: 0.183.2
+      version: 0.184.3
       sourceRef:
         kind: HelmRepository
         name: opentelemetry
@@ -30,7 +30,7 @@ spec:
       # Tag and digest in ONE field. With a separate `digest:` key the chart
       # deploys by digest and ignores the tag, and Renovate only rewrites the
       # tag -- so the tag climbed to 0.163.2 while the pod stayed on 0.153.0.
-      tag: 0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+      tag: 0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
     command:
       name: otelcol-contrib
     extraEnvs:
