@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -37,11 +37,27 @@ spec:
             envFrom: &envFrom
               - secretRef:
                   name: romm-secret
+          # RomM 5.5 runs s6-overlay as PID 1. Non-root, it refuses to start
+          # unless /run is owned by its own uid with mode 0755. An emptyDir is
+          # owned by root, so create a subdirectory as the app user and mount
+          # that at /run.
+          init-run:
+            image:
+              repository: ghcr.io/home-operations/busybox
+              tag: 1.38.0@sha256:ff88728f0d5fe50a9984f6cc04d7d1185590b628f29ef4e6a3ec8cae7169e0c8
+            command:
+              - /bin/sh
+              - -c
+              - mkdir -p /scratch/run && chmod 0755 /scratch/run
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
         containers:
           app:
             image:
               repository: ghcr.io/rommapp/romm
-              tag: 5.4.1@sha256:8677fb7b81b1d3db20b849e989a1dadc2a11159e51eb34a2acdcb01102274edf
+              tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
             env:
               ROMM_DB_DRIVER: postgresql
               ROMM_BASE_PATH: /romm
@@ -124,7 +140,11 @@ spec:
         type: emptyDir
         advancedMounts:
           romm:
+            init-run:
+              - path: /scratch
             app:
+              - path: /run
+                subPath: run
               - path: /redis-data
                 subPath: redis-data
               - path: /romm/config

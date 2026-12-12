@@ -5,7 +5,7 @@ kind: Dragonfly
 metadata:
   name: dragonfly
 spec:
-  image: ghcr.io/dragonflydb/dragonfly:v2.1.0
+  image: ghcr.io/dragonflydb/dragonfly:v2.2.0
   # Explicit: the operator v1.8.0 CRD defaults this to Always, and the running
   # StatefulSet is IfNotPresent. Without it the CRD bump would roll all pods.
   imagePullPolicy: IfNotPresent

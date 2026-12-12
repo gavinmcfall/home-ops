@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: app-template
-      version: 5.3.0
+      version: 5.4.0
       sourceRef:
         kind: HelmRepository
         name: bjw-s
@@ -41,8 +41,6 @@ spec:
               tag: v3.0.0@sha256:1245337d448f53626d7dad60babd8971360ffc1feef7950a49664b6ba69d7002
             env:
               DB_PROVIDER: postgres
-              PUID: 568
-              PGID: 568
               APP_URL: https://id.${SECRET_DOMAIN}
               TRUST_PROXY: true
               TZ: ${TIMEZONE}
@@ -114,3 +112,13 @@ spec:
       var:
         type: emptyDir
         sizeLimit: 1Gi
+      cache:
+        type: emptyDir
+        sizeLimit: 1Gi
+        globalMounts:
+          - path: /app/cache
+      tmp:
+        type: emptyDir
+        sizeLimit: 256Mi
+        globalMounts:
+          - path: /tmp
