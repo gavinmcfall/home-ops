@@ -41,8 +41,6 @@ spec:
               tag: v2.19.3@sha256:189e03bb73bb86d7108fe81cbe2237c408cff2176b14cd7a39cc12a2ee8b2762
             env:
               DB_PROVIDER: postgres
-              PUID: 568
-              PGID: 568
               APP_URL: https://id.${SECRET_DOMAIN}
               TRUST_PROXY: true
               TZ: ${TIMEZONE}
@@ -114,3 +112,13 @@ spec:
       var:
         type: emptyDir
         sizeLimit: 1Gi
+      cache:
+        type: emptyDir
+        sizeLimit: 1Gi
+        globalMounts:
+          - path: /app/cache
+      tmp:
+        type: emptyDir
+        sizeLimit: 256Mi
+        globalMounts:
+          - path: /tmp
