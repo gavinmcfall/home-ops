@@ -60,7 +60,7 @@ spec:
           app:
             image:
               repository: docker.io/glax/tranga-api
-              tag: latest@sha256:91aa391a4edfda77f1d5c2d0bf5102d860884d3eb63265c4edf2b6281c214ff3
+              tag: latest@sha256:8d0856537ce4d0e11894b4887562c233f8d52634510b6aab7974a5cd73009a96
             env:
               TZ: ${TIMEZONE}
               # Tranga options (all read via Environment.GetEnvironmentVariable
