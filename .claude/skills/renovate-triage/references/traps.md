@@ -1,0 +1,123 @@
+---
+description: Traps and gate noise learned from past Renovate rounds in home-ops; read before classifying, extend after every round.
+tags: [renovate, triage, traps, gate, lessons]
+audience: { human: 20, agent: 80 }
+purpose: { reference: 80, concepts: 20 }
+---
+
+# Renovate traps
+
+Each entry is something a past round got burned by or narrowly caught. The PR number is the evidence. Add to this file at the end of every round; remove an entry only when its cause is gone.
+
+## Labels and versions lie
+
+| Trap | How it showed up | What to do |
+|---|---|---|
+| A digest PR on a `latest`/unversioned tag is a real code change | paperless-ai digest PR #3044 was 3.0.9 → 4.0.0, a major | Resolve both digests to a version tag. Pin `version@sha256:…` so future bumps are honest. Never SAFE |
+| Docker tags carry no prerelease flag | n8n 2.48.4 (#2936) and 2.45.3 were GitHub prereleases; home-operations sonarr/radarr/prowlarr build the develop channel | Check the GitHub release for every app that has a "stable" channel. A prerelease is HOLD. For n8n a downgrade after start is not possible |
+| `type/patch` on an operator says nothing about blast radius | cloudnative-pg patch rolled every Postgres and broke six apps | Concept `CnpgBumpRollsPostgresAndDriftsSuperuser`. Classify by what restarts |
+| Label and title can disagree | PRs labelled `type/patch` whose title is `feat(...)` and whose version moves a minor | Trust the version numbers in the title; treat as NEEDS-READING |
+| The bump may be a no-op | otel collector #2949: HelmRelease pinned `image.digest`, so the tag bump changed nothing at runtime | Read the HelmRelease for a separate digest pin before believing the PR does anything |
+| Renovate may find only one of two references | cloudnative-pg Postgres image digest #2831 | Grep the repo for the old value; a half-moved pair is NEEDS-FIX-FIRST |
+| A bump can jump past the platform | alpine/k8s #2990 proposed a kubectl three minors ahead of the apiserver; spegel 0.8.0 needed a newer Kubernetes and stalled its HelmRelease (#2825, reverted by #2828) | Check "requires Kubernetes ≥" and client/server skew. Add an `allowedVersions` hold with the reason and removal condition |
+| Two tracks for one image | tdarr has both a minor and a major PR open for server and node | Server and node must move together; decide the track once, hold the rest |
+
+## PRs that are not independent
+
+| Trap | How it showed up | What to do |
+|---|---|---|
+| Several PRs touch one HelmRelease and each restarts the pod | Home Assistant image, its code-server sidecar and its git init container had a PR each (#3295, #3329, #3314) | Treat as one unit; merge back to back so the app restarts as few times as possible |
+| Two PRs must land together | Tdarr server and node; dragonfly operator image and its CRD URL (#3339, #3340); Intel device-plugin operator and GPU plugin (#3259, #3258) | Report and merge as a pair, never split across batches |
+| One PR supersedes another | A chart major carrying the same app patch as the patch PR (loki #3341 vs #3255); a tag bump and a digest bump on the same line (#3314 vs #3269) | Merge the one that carries more; leave the other for Renovate to close |
+| A skipped upstream version was the broken one | Intel device plugins 0.37.2 zeroed GPU allocatable; 0.37.3 is the fix | Reading every release between current and target is what finds this |
+| Red CI that is not the PR's fault | `Flate - Test` fails the whole PR when any chart download hiccups, or when a chart index lags its release (rook-ceph #3334, shelfmark #3284) | Read the failed log; if another app's chart fetch failed, `gh pr update-branch <n>` and wait for green |
+| Renovate raises PRs for retired apps | `home/development-container` is commented out of its kustomization but still gets bumps (#3328) | Harmless to merge; the real fix is removing the directory |
+
+## New versions that broke on our config
+
+These are examples of the kind of thing only reading the changelog *against our manifest* finds.
+
+| App | What changed | Fix that unblocked it |
+|---|---|---|
+| ntfy ≥ 2.36 (#2924) | Refuses to start with login/reservation env vars set and no auth file | Dropped the env vars in a fix PR first |
+| smartctl-exporter (#2955) | New temperature-limit series tripped an existing alert expression | Added `{temperature_type="current"}` to the rule first |
+| shelfmark (#2983) | New default sweep deletes stale torrents | Set `STALE_TORRENT_HOURS: "0"` first |
+| tautulli 2.19 (#3048) | Generates a random admin password if none is set | Gavin set a password first |
+| loki chart ≥ 20 (#3016) | Rejects `defaultPodOptions` injected by a shared component | Removed the component from that kustomization first |
+| app-template 4.6.2 (#3095) | Stricter schema: a route port given as a string | Made it an integer first |
+| dragonfly-operator CRD bump | New CRD default `imagePullPolicy: Always` would roll the data pods | Set the old value explicitly |
+| dragonfly 2.1 (#3014) | Licence change; must follow the operator bump, not precede it | Gavin's decision; operator PR first |
+
+## State and rollback
+
+- Arr apps, n8n, bookorbit and others keep state in CloudNative-PG, not their config PVC. A VolSync snapshot does not protect them. The protective artefact is a fresh CNPG backup.
+- Every HelmRelease has `remediation.strategy: rollback`. After a one-way migration an automatic rollback starts the old binary on the new schema. For a one-way migration: back up first, consider suspending remediation, canary one instance where several exist.
+- An app with SQLite on a volume that has no VolSync (bindery `/config` at the time) needs a hand copy of the database before a migrating bump. The pod is distroless: copy via `kubectl debug --target` and `/proc/1/root/`.
+- Changing the image string restarts the pod even when the digest is identical (`latest@sha256:x` → `3.0.9@sha256:x`).
+
+## Gate noise
+
+Failures that have been seen after a merge and were not faults. Wait and re-run before concluding anything; anything not on this list is real until proven otherwise.
+
+| Symptom | Cause | Clears |
+|---|---|---|
+| Dozens of Flux kustomizations "dependency not ready" | Reconcile wave right after a merge to main (also after another session's push) | About a minute |
+| suwayomi / jelu not ready | 60 s readiness delay | About 90 s |
+| dev-box `1/2`, its HelmRelease not ready | Slow start after an image change (`strategy: Recreate`) | About two minutes |
+| `home-ops-runner-runner-*` in `ContainerCreating` | Runner pod pulling a new image | Under a minute |
+| `TargetDown` for `jetkvm-power` firing | Predates the rounds; not caused by merges | Not ours |
+| `no volsync backup running` fails, `volsync-src-*` pods | Backup window | See Backup windows in SKILL.md |
+| volsync mover stuck `Init:0/1` for minutes | The `jitter` init container | By itself |
+| plex-exporter crash-looping | It exits whenever Plex restarts | `kubectl rollout restart` it |
+| A few redis errors in app logs during a dragonfly roll | Master failover | Apps reconnect; confirm they did |
+
+| An `envoy-network-*` pod `Terminating` for minutes after an envoy-gateway bump | Old proxy draining connections | About five minutes |
+| `HEALTH_WARN 1 osds down`, objects degraded, right after a Rook bump | Rook restarts mgr, mds, rgw and then each OSD in turn | About three minutes for a patch; wait for HEALTH_OK |
+| Rook operator log errors `failed to get OSD status` / `failed to reconcile` | All logged in the operator's first seconds after restart | Check the timestamp of the last one; none after startup means noise |
+
+## What a bump really restarts
+
+Predictions from reading are often wrong here; watch the rollout rather than trusting the forecast.
+
+- **envoy-gateway, even a patch, rolls both proxy Deployments.** The proxies carry a shutdown-manager sidecar that uses the gateway image, so the data plane restarts although the Envoy image is unchanged (#3337). New pods come up before old ones drain; routes stayed up.
+- **A Rook patch re-rolls every Ceph daemon** (#3334): each OSD goes down in turn, so the whole replica margin is in use for a few minutes. Keep it clear of backup windows and of any Talos work.
+- **app-template chart bumps:** render before and after to know whether pods restart; do not assume either way. 5.3.0 → 5.4.0 (#3333, #3332) rendered as label-only and a pod-UID snapshot before and after confirmed zero restarts across 120 releases; the Helm upgrades took about two minutes. `ipmi-exporter` pins its chart outside Renovate's reach and stays behind.
+- **tailscale-operator** (#3296): the operator and every `ts-*` proxy pod restart once; the subnet router was back advertising its routes in under 30 s.
+- **flux-operator** (#3321): the FluxInstance moves the controllers a minute or so after the operator itself is ready. Let it finish before merging anything that triggers many Helm upgrades.
+- **cni-plugins digest** (#3282): multus DaemonSet rolls one node at a time, under a minute in total.
+- **Intel device plugins** (#3259, #3258): operator then GPU plugin, back to back; GPU allocatable never dropped.
+- **dragonfly operator** (#3340 CRD, #3339 image): the operator restarts, the dragonfly pods do not.
+- **dragonfly image** (#3330, 2.1 → 2.2): replicas roll one by one, then the master fails over (about two minutes). Clients log connection and `BusyLoading` errors for roughly ten seconds and reconnect on their own; errors confined to the failover second are noise.
+- **kube-prometheus-stack major** (#3351, 94 → 96): prometheus-operator version unchanged, so no CRD work; only Alertmanager restarted. Compare `appVersion` across the chart versions before worrying about CRDs.
+- **loki chart major** (#3341): single `loki-0` restart; three startup errors (WAL replay, empty ring, memberlist fast-join) are normal for one replica. Verify with a fresh query and one over yesterday's data.
+- **cloudflared**: new pod registers four tunnel connections before the old one terminates. Test an external hostname with `curl --doh-url https://1.1.1.1/dns-query` so the request really goes through Cloudflare rather than LAN DNS.
+- **paperless**: the login page returns 503 for about a minute while migrations run after the pod reports Ready. `mkdir: Permission denied` on `/documents` in the init log is root squash on NFS, not a fault; the paperless user can read the files.
+- **NEEDS-FIX-FIRST pattern that worked** (wizarr #3286): fix PR adding the new setting on the old version (ignored there) → merge → verify the app still runs → `gh pr update-branch` on the Renovate PR → wait for CI → merge. Two restarts, each one verified separately.
+- **An image that moves to s6-overlay needs `/run` owned by the app user** (romm 5.5, #3318). Upstream notes only said "mount `/run` with exec". Under `runAsUser: 568` with no privilege escalation, a plain emptyDir at `/run` (owned by root) dies in preinit with `/run belongs to uid 0 instead of 568`. Fix: an init container running as the app user creates `run` (mode 0755) inside an emptyDir, and the app mounts that subPath at `/run` (#3356). Expect the same from any image that adopts s6-overlay v3.
+- **Test a new image in a throwaway pod before a fix PR** when release notes describe a start-up requirement: same image digest and securityContext, emptyDirs instead of PVCs, a bogus database host, `restartPolicy: Never`. It showed the `/run` failure in seconds without touching the live app. Delete the pod afterwards.
+- **Before adding a "generous startup probe", check whether the release has probes at all** (`kubectl get deploy -o jsonpath` on the startupProbe). romm had none, so slow migrations could not trip one. Where probes do exist, remember the HelmRelease `upgrade.remediation: rollback` will roll back mid-migration if the pod is not Ready within the Helm timeout.
+- **Size the migration risk from the database, not the release note**: romm's "long migrations" took about one second on 778 ROMs.
+- **When the image bump and the config change cannot work apart, put the bump in the fix PR** (recyclarr 9, #3357 superseding #3264). Recyclarr 9 turned a one-shot CLI into a server: the old image cannot run as a Deployment and the new one cannot run as a cronjob, so "fix on main first, then rebase the Renovate PR" has no valid middle state. Leave the Renovate PR open; Renovate closes it itself once main carries the version.
+- **recyclarr 9 specifics**: needs `RECYCLARR_API_KEY` (>= 32 chars, 1Password item `recyclarr`); health on port 7983 (`/livez`, `/readyz`); idle memory about 160Mi, so the old 128Mi limit would OOM; schedule is built in (midnight in `TZ`), no cronjob; it picked up the version 8 state on the PVC without complaint. Manual sync: `kubectl -n downloads exec deploy/recyclarr -- recyclarr sync` (`--preview` changes nothing).
+- **Check a new 1Password item with a throwaway ExternalSecret before the real one depends on it**: `dataFrom.extract.key: <item>`, wait for Ready, print key names and lengths only, delete it. A wrong item or field name otherwise shows up as a pod that will not start.
+- **A gate FAIL right after deleting a test pod is the pod still Terminating.** Delete throwaway pods with `--wait=true`, or re-run the gate.
+- **The gate can stall on the client side.** Once `talosctl etcd status` hung for about five minutes and the gate reported `etcd: 0 members`; Prometheus showed no leader change and all API servers up. Before believing an etcd FAIL, run `talosctl -n <node> etcd status` by hand and check `increase(etcd_server_leader_changes_seen_total[30m])`. Wrap the gate in `timeout 240`.
+- **plex**: session count needs the Plex token, which is not ours to use. The pod's network send rate in Prometheus (under 0.1 Mbit/s means idle) answers "is anyone streaming". Restart `observability/plex-exporter` afterwards.
+
+## Working notes
+
+- One restart for several PRs on the same app: `flux suspend kustomization <app> -n <ns>`, merge them, `flux resume`, then reconcile. Confirm `spec.suspend` is empty afterwards.
+- After `flux reconcile kustomization`, a chart bump is not live yet: the HelmRelease upgrades a little later. Check `kubectl get hr <name> -o jsonpath='{.status.history[0].chartVersion}'` (or `flux reconcile helmrelease`) before verifying.
+- Check a hostname against the HTTPRoute before testing it with curl; a wrong guess looks like an outage.
+- An error seen after an upgrade is not proof the upgrade caused it. Query Loki for the same line before the merge time before blaming the PR (paperless-ai's "does not accept the host name" had been logging for 14 days).
+- Fix PRs: work in a `git worktree` off `origin/main`, because the main checkout carries other sessions' changes. The commit hook needs `.claude/.verified` touched in a separate command before the commit. Local `kustomize build` fails on Windows paths; render with `helm template oci://...` and rely on Flate in CI.
+- Postgres prep: an on-demand `Backup` (method `plugin`, `pgbackrest.dalibo.com`, `backupType: incr`) takes about five minutes on `postgres18-cluster`; its status lags a few minutes behind the real finish.
+- A PR with no CI checks at all (workflow-only changes) is merged by hand with `gh pr merge --squash`; `merge-batch.sh` stops on it.
+- OCI-type `HelmRepository` objects never report a Ready condition. An empty status on one is normal, not a failure.
+- `talosctl ... ls /opt/cni/bin` from Git Bash needs `MSYS_NO_PATHCONV=1`, or the path is rewritten to a Windows one and the listing comes back empty.
+- A wait loop of the form "until everything is on the new version" never ends if one release is a known straggler. Bound it, or exclude the straggler.
+
+- `gh pr update-branch <n>` re-runs CI on a Renovate PR after main was fixed; faster than waiting for Renovate.
+- GitHub reports mergeability `UNKNOWN` for every open PR for a while after each merge; `merge-batch.sh` waits it out.
+- Renovate closes superseded PRs itself once main carries a pin or a newer version.
+- New Renovate PRs appear mid-round. Triage them; do not assume they match a pile already approved.
