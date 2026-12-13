@@ -40,9 +40,9 @@ spec:
           app:
             image:
               repository: ghcr.io/gavinmcfall/mempalace-bridge
-              tag: feat-pgvector-bridge@sha256:ca73ea111a84e89d03b6ead22ea3707a1e0192456361f7f3417b1fb6e32a5f04
+              tag: feat-pgvector-bridge@sha256:248c3855ccc3de9cd5752c9cd4f34f5c2ee17d0a0d7d0585374d02cf508e280e
             # Entrypoint (bridge/entrypoint.sh) builds the DSN from PGUSER/PGPASSWORD,
-            # writes palace markers once, then runs supergateway -> patched serve.py.
+            # writes palace markers once, then runs serve.py (native HTTP MCP) behind caddy.
             # MEMPALACE_BACKEND / PALACE_PATH / EMBEDDING_MODEL / HOME baked in image.
             env:
               # Cap onnxruntime/BLAS threads to the CPU budget. Without this the
