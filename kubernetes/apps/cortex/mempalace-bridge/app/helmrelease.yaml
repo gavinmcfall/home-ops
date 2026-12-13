@@ -57,6 +57,11 @@ spec:
               # bounding any single mine to well under the limit. Normal sessions
               # are far below 3000 chunks; only pathological transcripts skip.
               MEMPALACE_MAX_CHUNKS_PER_FILE: "3000"
+              # mempalace >= 3.7: a writable HTTP MCP server holds the palace mine
+              # lock for its whole life unless this is set, so the mining daemon
+              # (auto-save ingests) defers every job forever. Upstream honours it
+              # only for multi-writer backends; pgvector is one.
+              MEMPALACE_MCP_ALLOW_PEER_WRITER: "true"
             envFrom:
               - secretRef:
                   name: mempalace-bridge-secret
