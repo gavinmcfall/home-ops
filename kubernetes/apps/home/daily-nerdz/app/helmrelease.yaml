@@ -1,0 +1,132 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/common-4.4.0/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: daily-nerdz
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      daily-nerdz:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          # Serves the paper. index.html is today's edition.
+          app:
+            image:
+              repository: ghcr.io/static-web-server/static-web-server
+              tag: 2.44.0@sha256:2c1a7c3e0feaea5859307403b74e1c575f3ec1499094fc077344173d11abaae2
+            env:
+              TZ: ${TIMEZONE}
+              SERVER_PORT: "8080"
+              SERVER_ROOT: /public
+              SERVER_DIRECTORY_LISTING: "true" # back issues by date
+              SERVER_CACHE_CONTROL_HEADERS: "false" # TV always gets the newest edition
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: &port 8080
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 5m
+              limits:
+                memory: 64Mi
+          # Copies the paper's web files from the "Daily Nerdz" Google Drive folder every 5 minutes.
+          sync:
+            image:
+              repository: ghcr.io/rclone/rclone
+              tag: 1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                while true; do
+                  rclone sync drive: /public \
+                    --include "*.html" \
+                    --drive-skip-gdocs \
+                    --config /tmp/rclone.conf \
+                    --log-level NOTICE
+                  sleep 300
+                done
+            env:
+              HOME: /tmp
+              RCLONE_CACHE_DIR: /tmp/rclone-cache
+            envFrom:
+              - secretRef:
+                  name: daily-nerdz-secret
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 5m
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: daily-nerdz
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        # Internal gateway only: home network and Tailscale, no sign-in, so the TV can open it.
+        annotations:
+          internal-dns.alpha.kubernetes.io/target: internal.${SECRET_DOMAIN}
+        hostnames:
+          - "paper.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: internal
+            namespace: network
+            sectionName: https
+    persistence:
+      # Refilled from Drive within 5 minutes of any restart, so no volume to back up.
+      public:
+        type: emptyDir
+        advancedMounts:
+          daily-nerdz:
+            app:
+              - path: /public
+                readOnly: true
+            sync:
+              - path: /public
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          daily-nerdz:
+            sync:
+              - path: /tmp
