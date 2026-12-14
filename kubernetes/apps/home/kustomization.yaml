@@ -21,6 +21,7 @@ resources:
   - ./ebook-reconcile/ks.yaml
   - ./homepage/ks.yaml
   - ./filebrowser/ks.yaml
+  - ./librewolf/ks.yaml
   - ./linkwarden/ks.yaml
   - ./manyfold/ks.yaml
   # - ./nerdz-landing/ks.yaml  # retired → Cloudflare Worker 2026-05-26; Flux prunes the pod. Files kept for rollback — delete the dir after confidence.

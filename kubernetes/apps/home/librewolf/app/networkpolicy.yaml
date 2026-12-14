@@ -1,0 +1,42 @@
+---
+# Second kill switch, enforced by Cilium outside the pod. Even if gluetun's
+# firewall were gone, the only traffic this pod could send off-node is
+# WireGuard (UDP 51820) to a public address: no plain HTTP, no DNS, no LAN.
+#
+# Selects the app-template controller label, not app.kubernetes.io/name, so
+# the VolSync mover pods (which need NFS on the LAN) are not caught by it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: librewolf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/controller: librewolf
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only the Envoy gateway (which enforces pocket-id) may reach the GUI.
+    # Other pods cannot go around the login by hitting the pod or service.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+      ports:
+        - port: 3000
+          protocol: TCP
+  egress:
+    # The Proton WireGuard handshake and tunnel. Replies to the gateway's
+    # inbound connections are stateful and need no rule here.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+      ports:
+        - port: 51820
+          protocol: UDP

@@ -1,0 +1,189 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/common-4.4.0/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app librewolf
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  dependsOn:
+    - name: rook-ceph-cluster
+      namespace: rook-ceph
+    - name: volsync
+      namespace: storage
+  values:
+    defaultPodOptions:
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      # Every container's DNS goes to gluetun's own server on localhost, which
+      # forwards over DNS-over-TLS INSIDE the tunnel. The dev-box/qbittorrent
+      # sidecars point at cluster CoreDNS instead; for a browser that would send
+      # every site you visit out of your home connection, so it is not used here.
+      # There is no kube-dns egress in the NetworkPolicy either: a wrong setting
+      # here fails closed (no DNS) instead of leaking.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 127.0.0.1
+    controllers:
+      librewolf:
+        # RWO PVC, and only one pod may hold the WireGuard key at a time.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          # ---- LibreWolf streamed to your browser by Selkies on port 3000 ----
+          # linuxserver image: s6 starts as root and drops to PUID/PGID, so the
+          # pod is not runAsNonRoot. HARDEN_DESKTOP turns off sudo, terminals,
+          # xdg-open and file transfers; without it anyone in the GUI is root
+          # in the container.
+          app:
+            image:
+              repository: ghcr.io/linuxserver/librewolf
+              tag: 162.0-1-ls213@sha256:ec94aee8530492f733cf8cd68ac710fff8a7c96f8e448fa0e0aa24f2a073bacd
+            env:
+              TZ: ${TIMEZONE}
+              PUID: 568
+              PGID: 568
+              HARDEN_DESKTOP: "true"
+              # Sharing links carry no auth of their own beyond the page.
+              SELKIES_ENABLE_SHARING: "false"
+              # Don't create a virtual webcam that forwards your real camera in.
+              NO_WEBCAM: "true"
+            probes:
+              liveness: &appProbe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &port 3000
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 6
+              readiness: *appProbe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  failureThreshold: 60
+                  periodSeconds: 5
+            securityContext:
+              # Neither is in the runtime's default set; dropped explicitly so
+              # nothing in this container can touch gluetun's firewall.
+              capabilities:
+                drop: ["NET_ADMIN", "NET_RAW"]
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1Gi
+              limits:
+                memory: 4Gi
+          # ---- gluetun: the pod's only door to the internet (Proton WireGuard) ----
+          # Same sidecar as dev-box and qbittorrent. Its firewall is a kill switch:
+          # if the tunnel drops, egress is blocked, not sent out the home IP.
+          # FIREWALL_INPUT_PORTS opens 3000 for the gateway and 8000 for gluetun's
+          # own control-server probe. FIREWALL_OUTBOUND_SUBNETS is the pod CIDR
+          # only, so replies to the Envoy pods route locally; unlike the other
+          # sidecars it leaves out the service CIDR, because the browser has no
+          # reason to reach cluster services or CoreDNS.
+          gluetun:
+            image:
+              repository: ghcr.io/qdm12/gluetun
+              tag: v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+            env:
+              VPN_SERVICE_PROVIDER: custom
+              VPN_TYPE: wireguard
+              VPN_INTERFACE: wg0
+              VPN_ENDPOINT_PORT: 51820
+              FIREWALL_INPUT_PORTS: "3000,8000"
+              FIREWALL_OUTBOUND_SUBNETS: 10.69.0.0/16
+            envFrom:
+              - secretRef:
+                  name: librewolf-secret
+            securityContext:
+              runAsUser: 0
+              runAsNonRoot: false
+              capabilities:
+                add: ["NET_ADMIN"]
+              allowPrivilegeEscalation: false
+            probes:
+              liveness: &gluetunProbe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /v1/publicip/ip
+                    port: 8000
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 6
+              readiness: *gluetunProbe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /v1/publicip/ip
+                    port: 8000
+                  timeoutSeconds: 10
+                  failureThreshold: 30
+                  periodSeconds: 5
+    service:
+      app:
+        primary: true
+        controller: librewolf
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        annotations:
+          internal-dns.alpha.kubernetes.io/target: internal.${SECRET_DOMAIN}
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: internal
+            namespace: network
+            sectionName: https
+    persistence:
+      # Profile, bookmarks and settings (HOME=/config). VolSync-backed PVC.
+      config:
+        existingClaim: *app
+        advancedMounts:
+          librewolf:
+            app:
+              - path: /config
+      # Web cache stays off the PVC and out of the backups.
+      cache:
+        type: emptyDir
+        advancedMounts:
+          librewolf:
+            app:
+              - path: /config/.cache
+      # The image docs ask for a 1GB shm; video sites fail without it.
+      shm:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 1Gi
+        advancedMounts:
+          librewolf:
+            app:
+              - path: /dev/shm
