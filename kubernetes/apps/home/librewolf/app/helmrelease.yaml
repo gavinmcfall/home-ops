@@ -171,6 +171,18 @@ spec:
           librewolf:
             app:
               - path: /config
+      # Downloads land on the NAS in Media/Downloads/librewolf. Only that
+      # folder is visible in the pod, not the rest of the media share. The
+      # node mounts the NFS share, so the pod's VPN-only egress is unaffected.
+      downloads:
+        type: nfs
+        server: citadel.internal
+        path: /mnt/storage0/media
+        advancedMounts:
+          librewolf:
+            app:
+              - path: /config/Downloads
+                subPath: Downloads/librewolf
       # Web cache stays off the PVC and out of the backups.
       cache:
         type: emptyDir
