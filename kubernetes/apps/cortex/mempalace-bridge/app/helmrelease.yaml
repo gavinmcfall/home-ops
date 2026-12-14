@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: ghcr.io/gavinmcfall/mempalace-bridge
-              tag: feat-pgvector-bridge@sha256:248c3855ccc3de9cd5752c9cd4f34f5c2ee17d0a0d7d0585374d02cf508e280e
+              tag: feat-pgvector-bridge@sha256:fd79d280398794d7ff6d70e6a755eb36dc4c62a360128c6d5d335c6aebd7298c
             # Entrypoint (bridge/entrypoint.sh) builds the DSN from PGUSER/PGPASSWORD,
             # writes palace markers once, then runs serve.py (native HTTP MCP) behind caddy.
             # MEMPALACE_BACKEND / PALACE_PATH / EMBEDDING_MODEL / HOME baked in image.
@@ -111,6 +111,10 @@ spec:
           http:
             port: 8080
     persistence:
+      # Also holds auto-save transcripts staged for the mining daemon, one file
+      # per session at /data/ingest/<agent>/<session>/ (bridge/serve.py), kept
+      # 7 days after the last save: about 60 MiB a week with the slim Stop hook.
+      # They used to sit in /tmp, which restarts wiped before the queue got to them.
       data:
         type: persistentVolumeClaim
         accessMode: ReadWriteOnce
