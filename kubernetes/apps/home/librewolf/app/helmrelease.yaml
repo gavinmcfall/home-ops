@@ -99,7 +99,10 @@ spec:
                 cpu: 500m
                 memory: 1Gi
               limits:
-                memory: 4Gi
+                # Firefox sizes itself by the node's RAM, not this limit, and the
+                # kubelet kills the whole container on OOM. At 4Gi one heavy tab
+                # (2.9GB) took the browser, stream and downloads down together.
+                memory: 8Gi
           # ---- gluetun: the pod's only door to the internet (Proton WireGuard) ----
           # Same sidecar as dev-box and qbittorrent. Its firewall is a kill switch:
           # if the tunnel drops, egress is blocked, not sent out the home IP.
