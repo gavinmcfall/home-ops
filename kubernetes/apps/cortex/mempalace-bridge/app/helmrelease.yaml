@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: ghcr.io/gavinmcfall/mempalace-bridge
-              tag: feat-pgvector-bridge@sha256:7b810c2a47835f4750926f42500c6111e0e3ad3f89762b4c6971cf153d281526
+              tag: feat-pgvector-bridge@sha256:6ea747e4c4ecc057535066bd89d8d5295808432f4086274d6cb3cf8202017f38
             # Entrypoint (bridge/entrypoint.sh) builds the DSN from PGUSER/PGPASSWORD,
             # writes palace markers once, then runs serve.py (native HTTP MCP) behind caddy.
             # MEMPALACE_BACKEND / PALACE_PATH / EMBEDDING_MODEL / HOME baked in image.
