@@ -62,6 +62,10 @@ spec:
               PUID: 568
               PGID: 568
               HARDEN_DESKTOP: "true"
+              # HARDEN_DESKTOP doesn't turn this on (only HARDEN_OPENBOX does).
+              # Without it, closing the last window or Ctrl+W on the last tab
+              # quits LibreWolf for good and the page shows an empty desktop.
+              RESTART_APP: "true"
               # Sharing links carry no auth of their own beyond the page.
               SELKIES_ENABLE_SHARING: "false"
               # Don't create a virtual webcam that forwards your real camera in.
