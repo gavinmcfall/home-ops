@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: docker.io/library/telegraf
-              tag: 1.40.4@sha256:ed12bf60e0d634c48d403ed02ae8b67fb3f885cbd939c4d4ba7ea05c05a4741a
+              tag: 1.40.4@sha256:e50b25ce794460b4fa3d3bc1785f2d305c5de282d0d46575d248af28b04707b5
             envFrom:
               - secretRef:
                   name: telegraf-secret
