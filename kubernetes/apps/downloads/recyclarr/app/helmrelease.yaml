@@ -107,3 +107,10 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /config/logs
+      # SQLite needs a writable temp directory for index builds and table
+      # rebuilds, and the root filesystem is read-only. Without it the 9.2
+      # migrations fail with "SQLite Error 10: 'disk I/O error'".
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
