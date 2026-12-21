@@ -21,6 +21,10 @@ Each entry is something a past round got burned by or narrowly caught. The PR nu
 | Renovate may find only one of two references | cloudnative-pg Postgres image digest #2831 | Grep the repo for the old value; a half-moved pair is NEEDS-FIX-FIRST |
 | A bump can jump past the platform | alpine/k8s #2990 proposed a kubectl three minors ahead of the apiserver; spegel 0.8.0 needed a newer Kubernetes and stalled its HelmRelease (#2825, reverted by #2828) | Check "requires Kubernetes ≥" and client/server skew. Add an `allowedVersions` hold with the reason and removal condition |
 | Two tracks for one image | tdarr has both a minor and a major PR open for server and node | Server and node must move together; decide the track once, hold the rest |
+| Each tdarr PR moves half the pair | #3011/#3012 move the server (and anime-english-default), #3306/#3307 move `tdarr_node`; none moves both | No single Renovate PR is mergeable. Write one fix PR moving all three image lines; a Renovate group for the two images would stop this |
+| Renovate never raises immich-server | ghcr answers 429 while Renovate pages that repo's ~35k tags, so the server drops out of the immich monorepo group. #3410 moved machine learning to 3.4.3 while the server's critical exiftool RCE fix sat unmerged | Every immich PR is machine-learning only: move the server line by hand in a fix PR (digests read from ghcr), as #3446 did. Renovate then autocloses its PR |
+| home-operations arr images build the develop channel | radarr 7.1.1, prowlarr 3.2.0 and lidarr 4.0.0 are all GitHub prereleases (#3399, #3326, #3335). Radarr has been on develop since #3223; prowlarr's current 3.1.0 is stable | Waiting does not bring a stable PR: the bake follows servarr-develop. Gavin decides the channel per app |
+| Image labels can name the wrong source | Pelican's weekly rebuild of `v1.0.0` (#3381) is labelled `version=latest` and main's HEAD revision, but the run log checks out the tag | Read the publish workflow's run log for the ref it built, not the labels |
 
 ## PRs that are not independent
 
@@ -47,6 +51,12 @@ These are examples of the kind of thing only reading the changelog *against our 
 | app-template 4.6.2 (#3095) | Stricter schema: a route port given as a string | Made it an integer first |
 | dragonfly-operator CRD bump | New CRD default `imagePullPolicy: Always` would roll the data pods | Set the old value explicitly |
 | dragonfly 2.1 (#3014) | Licence change; must follow the operator bump, not precede it | Gavin's decision; operator PR first |
+| recyclarr 9.2 (#3264) | A new migration needs a SQLite temp directory. With a read-only root and no `/tmp` it died with `SQLite Error 10: 'disk I/O error'` and Helm rolled back | emptyDir at `/tmp` (#3447), merged after the fact: it went out in the SAFE pile |
+| sabnzbd 5.2.0 (#3400) | Refuses any request carrying `X-Forwarded-For` while `verify_xff_header = 0`. Ours is 0 (read from `sabnzbd.ini`) and Envoy adds the header | `SABNZBD__VERIFY_XFF_HEADER: "1"`; the home-operations entrypoint maps it. Sab is on the internal route, so LAN clients stay local |
+| audiobookshelf 3.0 (#3441) | Crash-loops under `readOnlyRootFilesystem` (rewrites `/app/client-react/.next`, upstream #5876); removes the legacy user tokens three nerdz-reading tools use | Held: wait for upstream #5877 or copy `.next` into an emptyDir, and move the tools to API keys |
+| cloudnative-pg chart 0.30 (#3344) | Operator 1.31 rolls every instance, and recovery no longer runs in the `full-recovery` Job the dalibo pgBackRest plugin hooks into | Held until the plugin supports 1.31 or a scratch restore on 1.31 works |
+
+**The SAFE pile gets no spot-check, and that is how #3264 slipped through.** Before merging it, list the SAFE apps that run SQLite under `readOnlyRootFilesystem` with no `/tmp` mount and whose bump crosses a migration (concept `SqliteUnderReadOnlyRootNeedsTmp`). Each one is NEEDS-FIX-FIRST.
 
 ## State and rollback
 
@@ -70,7 +80,8 @@ Failures that have been seen after a merge and were not faults. Wait and re-run 
 | volsync mover stuck `Init:0/1` for minutes | The `jitter` init container | By itself |
 | plex-exporter crash-looping | It exits whenever Plex restarts | `kubectl rollout restart` it |
 | A few redis errors in app logs during a dragonfly roll | Master failover | Apps reconnect; confirm they did |
-
+| `cnpg-superuser-probe`, `rom-ingest`, `tqm`, `truenas-capacity` pods `ContainerCreating` at :00 | Hourly CronJob wave | A minute or two |
+| `InfoInhibitor` for `flux-system`, from `CPUThrottlingHigh` on the Flux controllers | A run of merges plus forced `flux reconcile` calls | Info level; drops by itself |
 | An `envoy-network-*` pod `Terminating` for minutes after an envoy-gateway bump | Old proxy draining connections | About five minutes |
 | `HEALTH_WARN 1 osds down`, objects degraded, right after a Rook bump | Rook restarts mgr, mds, rgw and then each OSD in turn | About three minutes for a patch; wait for HEALTH_OK |
 | Rook operator log errors `failed to get OSD status` / `failed to reconcile` | All logged in the operator's first seconds after restart | Check the timestamp of the last one; none after startup means noise |
@@ -115,7 +126,9 @@ Predictions from reading are often wrong here; watch the rollout rather than tru
 
 ## Working notes
 
-- One restart for several PRs on the same app: `flux suspend kustomization <app> -n <ns>`, merge them, `flux resume`, then reconcile. Confirm `spec.suspend` is empty afterwards.
+- One restart for several PRs on the same app: `flux suspend kustomization <app> -n <ns>`, merge them, `flux resume`, then reconcile. Confirm `spec.suspend` is empty afterwards. Home Assistant's three PRs (#3369, #3418, #3438) went out this way as one ReplicaSet; run `merge-batch.sh` directly while suspended, because `gated-batch.sh` would gate before the resume.
+- `gh pr list` returns 30 PRs unless told otherwise. Pass `--limit 200` whenever counting, or the backlog appears to halve.
+- Reading `sabnzbd.ini` or similar from Git Bash: `MSYS_NO_PATHCONV=1 kubectl exec ... -- grep <keys> /config/<file>` (grep the keys you need, never cat a file that holds API keys).
 - After `flux reconcile kustomization`, a chart bump is not live yet: the HelmRelease upgrades a little later. Check `kubectl get hr <name> -o jsonpath='{.status.history[0].chartVersion}'` (or `flux reconcile helmrelease`) before verifying.
 - Check a hostname against the HTTPRoute before testing it with curl; a wrong guess looks like an outage.
 - An error seen after an upgrade is not proof the upgrade caused it. Query Loki for the same line before the merge time before blaming the PR (paperless-ai's "does not accept the host name" had been logging for 14 days).
