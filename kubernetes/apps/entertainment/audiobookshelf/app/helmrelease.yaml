@@ -74,7 +74,7 @@ spec:
           abs-tract:
             image:
               repository: arranhs/abs-tract
-              tag: v0.2.1@sha256:0d278108b2576875a5f1dd3d7e5834e000c9f74f7b841c5005ff3aac280cd419
+              tag: v0.3.0@sha256:66b57fb5229d1ae245f48f2b623f272a02392d5c2aac47851680f9f7c104d12c
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
