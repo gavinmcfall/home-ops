@@ -6,6 +6,9 @@ metadata:
   name: &app bindery
 spec:
   interval: 30m
+  # Helm must wait out a database migration (see the startup probe) rather
+  # than roll back after its default five minutes.
+  timeout: 30m
   chart:
     spec:
       chart: app-template
@@ -62,6 +65,19 @@ spec:
                   timeoutSeconds: 5
                   failureThreshold: 6
               readiness: *probe
+              # Bindery backs up and migrates its database before it listens.
+              # v1.57 took over three minutes on ours, so the liveness probe
+              # killed it mid-backup. Allow up to 30 minutes to start.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    port: 8787
+                    path: /
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 180
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false
