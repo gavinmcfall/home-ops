@@ -37,6 +37,11 @@ spec:
               QUI__PORT: &port 7476
               QUI__LOG_LEVEL: INFO
               QUI__OIDC_DISABLE_BUILT_IN_LOGIN: "true"
+              # Requests whose Host header is not listed get HTTP 400 (DNS-rebinding
+              # guard). Loopback, the pod hostname and loopback health checks are always
+              # allowed; the kubelet probes below send this Host because they come from
+              # the node, not loopback. The metrics port is a separate listener.
+              QUI__ALLOWED_HOSTS: qui.${SECRET_DOMAIN}
               QUI__METRICS_ENABLED: "true"
               QUI__METRICS_HOST: "0.0.0.0"
               QUI__METRICS_PORT: &metricsPort 9074
@@ -52,6 +57,9 @@ spec:
                   httpGet:
                     path: /health
                     port: *port
+                    httpHeaders: &probeHost
+                      - name: Host
+                        value: qui.${SECRET_DOMAIN}
                   initialDelaySeconds: 10
                   periodSeconds: 10
                   timeoutSeconds: 5
@@ -64,6 +72,7 @@ spec:
                   httpGet:
                     path: /health
                     port: *port
+                    httpHeaders: *probeHost
                   initialDelaySeconds: 5
                   periodSeconds: 5
                   timeoutSeconds: 5
