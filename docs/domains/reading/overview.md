@@ -26,7 +26,6 @@ The Books, Audiobooks, Comics & Manga domain runs 13 apps across the downloads, 
 | mangarr | Manga organiser (the missing *arr tier) | https://mangarr.${SECRET_DOMAIN} |
 | shelfmark | Anna's Archive / IRC book downloader | https://shelfmark.${SECRET_DOMAIN} |
 | suwayomi | Mihon/Tachiyomi self-hosted server | https://tachi.${SECRET_DOMAIN} |
-| tranga | Manga monitor + downloader | https://tranga.${SECRET_DOMAIN} |
 <!-- generated:end -->
 
 <!-- generated:start section=dataflow -->
@@ -80,7 +79,6 @@ flowchart LR
     subgraph Acquisition2["Acquisition"]
         kapowarr["kapowarr"]
         suwayomi["suwayomi"]
-        tranga["tranga"]
     end
 
     subgraph Organize["Organize & Metadata"]
@@ -93,21 +91,20 @@ flowchart LR
     end
 
     mangarr --> suwayomi
-    mangarr --> tranga
     komf --> kavita
 
     classDef acquisition fill:#81D4FA,stroke:#0277BD,color:#000
     classDef organize fill:#FFE082,stroke:#F57C00,color:#000
     classDef reader fill:#90EE90,stroke:#2E7D32,color:#000
 
-    class kapowarr,suwayomi,tranga acquisition
+    class kapowarr,suwayomi acquisition
     class komf,mangarr organize
     class kavita reader
 
-    %% MEANING: Reading domain comics/manga flow -- mangarr organizes completed downloads from both manga acquisition apps (suwayomi, tranga); komf fetches metadata into kavita, the shared reader
+    %% MEANING: Reading domain comics/manga flow -- mangarr organizes completed downloads from the manga acquisition app (suwayomi); komf fetches metadata into kavita, the shared reader
     %% COLOR: Blue = acquisition, Orange = organize/metadata, Green = reader
     %% GOTCHA: kapowarr has no manifest-declared edge to any other in-domain app -- its comic downloads land on the shared media NFS mount with no other app referencing that specific path
-    %% NAVIGATION: Left-to-right -- mangarr pulls from both manga acquisition apps; komf feeds metadata into kavita independently
+    %% NAVIGATION: Left-to-right -- mangarr pulls from suwayomi; komf feeds metadata into kavita independently
 ```
 <!-- generated:end -->
 

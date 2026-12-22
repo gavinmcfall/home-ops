@@ -25,7 +25,6 @@ domains:
       - downloads/sonarr-uhd         # media
       - downloads/soularr            # music (no domain yet — intentional drift)
       - downloads/suwayomi           # reading
-      - downloads/tranga             # reading
     include: []
     seeds: []
     descriptions:
@@ -73,7 +72,6 @@ domains:
       - downloads/lncrawl
       - downloads/shelfmark
       - downloads/suwayomi
-      - downloads/tranga
       - entertainment/audiobookshelf
       - entertainment/bookorbit
       - entertainment/kavita
