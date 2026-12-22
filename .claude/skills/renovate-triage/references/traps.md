@@ -55,6 +55,7 @@ These are examples of the kind of thing only reading the changelog *against our 
 | sabnzbd 5.2.0 (#3400) | Refuses any request carrying `X-Forwarded-For` while `verify_xff_header = 0`. Ours is 0 (read from `sabnzbd.ini`) and Envoy adds the header | `SABNZBD__VERIFY_XFF_HEADER: "1"`; the home-operations entrypoint maps it. Sab is on the internal route, so LAN clients stay local |
 | audiobookshelf 3.0 (#3441) | Crash-loops under `readOnlyRootFilesystem` (rewrites `/app/client-react/.next`, upstream #5876); removes the legacy user tokens three nerdz-reading tools use | Held: wait for upstream #5877 or copy `.next` into an emptyDir, and move the tools to API keys |
 | cloudnative-pg chart 0.30 (#3344) | Operator 1.31 rolls every instance, and recovery no longer runs in the `full-recovery` Job the dalibo pgBackRest plugin hooks into | Held until the plugin supports 1.31 or a scratch restore on 1.31 works |
+| bindery 1.57 (#3366) | Before it listens it runs `PRAGMA quick_check` (about 3 min on our 1.7 GB database), then writes a backup to `/config/backups` (71 s), then migrates. The liveness probe killed it about 20 s into the backup, twice, and Helm rolled back each time. No migration had been applied, so the old version restarted cleanly | Startup probe allowing 30 min plus HelmRelease `timeout: 30m` (#3451), then resume. Migrations 144–148 then took 0.2 s |
 
 **The SAFE pile gets no spot-check, and that is how #3264 slipped through.** Before merging it, list the SAFE apps that run SQLite under `readOnlyRootFilesystem` with no `/tmp` mount and whose bump crosses a migration (concept `SqliteUnderReadOnlyRootNeedsTmp`). Each one is NEEDS-FIX-FIRST.
 
@@ -64,6 +65,9 @@ These are examples of the kind of thing only reading the changelog *against our 
 - Every HelmRelease has `remediation.strategy: rollback`. After a one-way migration an automatic rollback starts the old binary on the new schema. For a one-way migration: back up first, consider suspending remediation, canary one instance where several exist.
 - An app with SQLite on a volume that has no VolSync (bindery `/config` at the time) needs a hand copy of the database before a migrating bump. The pod is distroless: copy via `kubectl debug --target` and `/proc/1/root/`.
 - Changing the image string restarts the pod even when the digest is identical (`latest@sha256:x` → `3.0.9@sha256:x`).
+- **`flux suspend helmrelease` does not stop a Helm upgrade already running.** Its retry carries on, times out and rolls back, and the rollback replaces anything patched by hand meanwhile (bindery #3366: a startup probe patched live was rolled away mid-backup). To change a release that is mid-upgrade, merge the fix PR and resume; do not patch the Deployment.
+- **Compare an app's probe budget with its last start before merging a migrating bump.** Last start = Ready `lastTransitionTime` minus `status.startTime`. Budget = liveness `initialDelaySeconds + periodSeconds × failureThreshold`, or the startup probe's `periodSeconds × failureThreshold` if there is one. bookorbit's last start used 1m55s of a 2m budget, so its 3.13 bump went out inside a fix PR that added a startup probe and a HelmRelease timeout (#3452). kavita has no probes, so nothing can kill it mid-migration.
+- **Apps that copy their database before migrating**: bindery ≥ 1.57 (`/config/backups`, a full copy each time, 1.7 GB on ours) and qui ≥ 1.39 (`/config/qui-<date>.db`, 74 MB, half a second). Both add to PVC usage; neither cleans old copies up as far as we know.
 
 ## Gate noise
 
@@ -85,6 +89,12 @@ Failures that have been seen after a merge and were not faults. Wait and re-run 
 | An `envoy-network-*` pod `Terminating` for minutes after an envoy-gateway bump | Old proxy draining connections | About five minutes |
 | `HEALTH_WARN 1 osds down`, objects degraded, right after a Rook bump | Rook restarts mgr, mds, rgw and then each OSD in turn | About three minutes for a patch; wait for HEALTH_OK |
 | Rook operator log errors `failed to get OSD status` / `failed to reconcile` | All logged in the operator's first seconds after restart | Check the timestamp of the last one; none after startup means noise |
+| `cluster-apps` "Reconciliation in progress" | Gate ran in the seconds after a merge | Re-run the gate |
+| cert-manager `ACME client for issuer not initialised` | Logged once while the controller starts (v1.22.0, #3421) | None after startup |
+| keda gRPC connection warnings | The operator and metrics server start in parallel (2.21.2, #3415) | Within a minute |
+| loki `memberlist fast-join` and `empty ring` errors | Single `loki-0` starting (chart 22.6.0, #3389) | Within a minute |
+| `cilium-health status` shows 2/3 reachable, `HTTP to agent ... connection refused` | A result stamped the second another node's agent restarted; `--probe` does not force a new round | Next probe round, about two minutes after the last |
+| kavita `[Fatal]` lines during start | Kavita logs each migration at Fatal level and says "This is not an error" | Look for `Running Migrations - complete` |
 
 ## What a bump really restarts
 
@@ -95,7 +105,10 @@ Predictions from reading are often wrong here; watch the rollout rather than tru
 - **app-template chart bumps:** render before and after to know whether pods restart; do not assume either way. 5.3.0 → 5.4.0 (#3333, #3332) rendered as label-only and a pod-UID snapshot before and after confirmed zero restarts across 120 releases; the Helm upgrades took about two minutes. `ipmi-exporter` pins its chart outside Renovate's reach and stays behind.
 - **tailscale-operator** (#3296): the operator and every `ts-*` proxy pod restart once; the subnet router was back advertising its routes in under 30 s.
 - **flux-operator** (#3321): the FluxInstance moves the controllers a minute or so after the operator itself is ready. Let it finish before merging anything that triggers many Helm upgrades.
-- **cni-plugins digest** (#3282): multus DaemonSet rolls one node at a time, under a minute in total.
+- **cni-plugins digest** (#3282, #3411): multus DaemonSet rolls one node at a time, under a minute in total. No pod uses a multus secondary network, but multus is in every pod's CNI path, so the proof is a pod created after the roll getting an IP (the :15 CronJob wave does).
+- **coredns chart patch** (#3388): same CoreDNS image, but both pods roll because `checksum/config` hashes a ConfigMap that carries the chart label. Resolution from a pod was uninterrupted.
+- **cilium patch** (#3419): agents roll two nodes at a time (chart default `maxUnavailable: 2`), plus operator, hubble-relay and hubble-ui; under a minute, no agent errors. Check `cilium status` and wait one health round before trusting `cilium-health status` (see Gate noise).
+- **external-secrets 3.0** (#3428): no stored v1beta1 objects and no ClusterExternalSecrets, so nothing to migrate here. Prove it with a server-side dry-run create against the webhook and a force-sync. It still runs two replicas without leader election.
 - **Intel device plugins** (#3259, #3258): operator then GPU plugin, back to back; GPU allocatable never dropped.
 - **dragonfly operator** (#3340 CRD, #3339 image): the operator restarts, the dragonfly pods do not.
 - **dragonfly image** (#3330, 2.1 → 2.2): replicas roll one by one, then the master fails over (about two minutes). Clients log connection and `BusyLoading` errors for roughly ten seconds and reconnect on their own; errors confined to the failover second are noise.
@@ -133,7 +146,10 @@ Predictions from reading are often wrong here; watch the rollout rather than tru
 - Check a hostname against the HTTPRoute before testing it with curl; a wrong guess looks like an outage.
 - An error seen after an upgrade is not proof the upgrade caused it. Query Loki for the same line before the merge time before blaming the PR (paperless-ai's "does not accept the host name" had been logging for 14 days).
 - Fix PRs: work in a `git worktree` off `origin/main`, because the main checkout carries other sessions' changes. The commit hook needs `.claude/.verified` touched in a separate command before the commit. Local `kustomize build` fails on Windows paths; render with `helm template oci://...` and rely on Flate in CI.
-- Postgres prep: an on-demand `Backup` (method `plugin`, `pgbackrest.dalibo.com`, `backupType: incr`) takes about five minutes on `postgres18-cluster`; its status lags a few minutes behind the real finish.
+- Postgres prep: an on-demand `Backup` (method `plugin`, `pgbackrest.dalibo.com`, `backupType: incr`) takes about five minutes on `postgres18-cluster`; its status lags a few minutes behind the real finish. Give it `target: primary` as the ScheduledBackups do; without it pgBackRest fails with `unable to find primary cluster`.
+- **Redact before printing logs.** cloudflared logs request URLs, including Plex's `X-Plex-Token=` query string. Pipe log greps through `sed -E 's/(token|apikey|api_key|key|password)=[^ &"]*/\1=REDACTED/gi'`.
+- pelican-dev redirects to `/installer`: its `.env` has said `APP_INSTALLED=false` since 2026-01-24. Not a regression.
+- tranga logs a log4net `RollingLogFileAppender` error at every start, including before the 2026-12-22 bump. Not a regression.
 - A PR with no CI checks at all (workflow-only changes) is merged by hand with `gh pr merge --squash`; `merge-batch.sh` stops on it.
 - OCI-type `HelmRepository` objects never report a Ready condition. An empty status on one is normal, not a failure.
 - `talosctl ... ls /opt/cni/bin` from Git Bash needs `MSYS_NO_PATHCONV=1`, or the path is rewritten to a Windows one and the listing comes back empty.
