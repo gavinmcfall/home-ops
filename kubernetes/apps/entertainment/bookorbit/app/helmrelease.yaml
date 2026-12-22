@@ -6,6 +6,9 @@ metadata:
   name: &app bookorbit
 spec:
   interval: 30m
+  # Helm must wait out a slow start (see the startup probe) rather than roll
+  # back after its default five minutes.
+  timeout: 20m
   chart:
     spec:
       chart: app-template
@@ -51,7 +54,7 @@ spec:
             # scanner works, but nothing can bake metadata into the files yet.
             image:
               repository: ghcr.io/bookorbit/bookorbit
-              tag: 3.12.0@sha256:c0f918854cfe3c19f2e7f0480e38ddadb0a577d182c902ecc7f0dffc0e634a92
+              tag: 3.13.0@sha256:35efa51e56a50dc37df2d864da497395f3900cf8dd747ce8d8dc12e721b3d898
             env:
               TZ: ${TIMEZONE}
               NODE_ENV: production
@@ -87,6 +90,19 @@ spec:
                   timeoutSeconds: 5
                   failureThreshold: 3
               readiness: *probes
+              # BookOrbit runs its database migrations before it answers. The
+              # 3.12 start took 1m55s against a liveness budget of about two
+              # minutes, so allow up to 15 minutes before liveness applies.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 90
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
