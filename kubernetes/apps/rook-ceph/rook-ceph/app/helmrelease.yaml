@@ -29,6 +29,17 @@ spec:
       createCsiOperatorResources: true
       serviceMonitor:
         enabled: true
+    # The ceph-csi-operator 1.1.1 subchart (rook-ceph 1.21.5) still defaults its image
+    # to v1.1.0, so without this the operator, and the cephcsi image it picks for the
+    # drivers (3.18.1 on v1.1.0, 3.18.2 on v1.1.1), stay a release behind. Keep the
+    # tag equal to the subchart version in the rook-ceph chart's Chart.yaml, and drop
+    # this block once that chart's default catches up.
+    ceph-csi-operator:
+      controllerManager:
+        manager:
+          image:
+            repository: quay.io/cephcsi/ceph-csi-operator
+            tag: v1.1.1@sha256:201d76d69b85654f4d1260e59eb4cfc7e5abce4fbb718caf22ddcf2d68863b9c
     image:
       repository: ghcr.io/rook/ceph
     monitoring:
