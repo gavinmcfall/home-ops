@@ -2,7 +2,8 @@
 # Ceph-CSI drivers. From Rook 1.20 the operator no longer deploys the CSI drivers:
 # this chart owns the Driver and OperatorConfig resources and the drivers' service
 # accounts. The chart version must match the ceph-csi-operator subchart that the
-# rook-ceph chart pins (rook-ceph v1.20.10 -> 1.0.4, rook-ceph 1.21.2 -> 1.1.0).
+# rook-ceph chart pins (rook-ceph v1.20.10 -> 1.0.4, rook-ceph 1.21.2 -> 1.1.0,
+# rook-ceph 1.21.5 -> 1.1.1).
 #
 # The release MUST be named ceph-csi-drivers in rook-ceph: Rook 1.19.5+ stamped the
 # existing Driver/OperatorConfig resources with that Helm ownership so this release
@@ -23,7 +24,7 @@ spec:
   chart:
     spec:
       chart: ceph-csi-drivers
-      version: 1.1.0
+      version: 1.1.1
       sourceRef:
         kind: HelmRepository
         name: ceph-csi-operator
