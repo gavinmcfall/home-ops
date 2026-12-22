@@ -150,8 +150,6 @@ Predictions from reading are often wrong here; watch the rollout rather than tru
 - Fix PRs: work in a `git worktree` off `origin/main`, because the main checkout carries other sessions' changes. The commit hook needs `.claude/.verified` touched in a separate command before the commit. Local `kustomize build` fails on Windows paths; render with `helm template oci://...` and rely on Flate in CI.
 - Postgres prep: an on-demand `Backup` (method `plugin`, `pgbackrest.dalibo.com`, `backupType: incr`) takes about five minutes on `postgres18-cluster`; its status lags a few minutes behind the real finish. Give it `target: primary` as the ScheduledBackups do; without it pgBackRest fails with `unable to find primary cluster`.
 - **Redact before printing logs.** cloudflared logs request URLs, including Plex's `X-Plex-Token=` query string. Pipe log greps through `sed -E 's/(token|apikey|api_key|key|password)=[^ &"]*/\1=REDACTED/gi'`.
-- pelican-dev redirects to `/installer`: its `.env` has said `APP_INSTALLED=false` since 2026-01-24. Not a regression.
-- tranga logs a log4net `RollingLogFileAppender` error at every start, including before the 2026-12-22 bump. Not a regression.
 - A PR with no CI checks at all (workflow-only changes) is merged by hand with `gh pr merge --squash`; `merge-batch.sh` stops on it.
 - OCI-type `HelmRepository` objects never report a Ready condition. An empty status on one is normal, not a failure.
 - `talosctl ... ls /opt/cni/bin` from Git Bash needs `MSYS_NO_PATHCONV=1`, or the path is rewritten to a Windows one and the listing comes back empty.

@@ -41,7 +41,6 @@ categories: ["Reference[100%]", "DomainContext[95%]"]
 | [mangarr](../../../kubernetes/apps/entertainment/mangarr) | entertainment | app-template / ghcr.io/gavinmcfall/mangarr | mangarr.${SECRET_DOMAIN} · internal | ceph-block 2Gi | VolSync | none | storage/volsync |
 | [shelfmark](../../../kubernetes/apps/downloads/shelfmark) | downloads | app-template / ghcr.io/calibrain/shelfmark | shelfmark.${SECRET_DOMAIN} · internal | ceph-block 2Gi | VolSync | onepassword-connect | external-secrets/external-secrets-stores, storage/volsync |
 | [suwayomi](../../../kubernetes/apps/downloads/suwayomi) | downloads | app-template / ghcr.io/suwayomi/tachidesk | tachi.${SECRET_DOMAIN} · internal | ceph-block 2Gi | VolSync | onepassword-connect | database/cloudnative-pg-postgres18-cluster, external-secrets/external-secrets-stores, storage/volsync |
-| [tranga](../../../kubernetes/apps/downloads/tranga) | downloads | app-template / docker.io/glax/tranga-api | tranga.${SECRET_DOMAIN} · internal | ceph-block 1Gi | VolSync | onepassword-connect | database/cloudnative-pg-postgres18-cluster, external-secrets/external-secrets-stores, storage/volsync |
 <!-- generated:end -->
 
 <!-- generated:start section=dataflow -->
@@ -95,7 +94,6 @@ flowchart LR
     subgraph Acquisition2["Acquisition"]
         kapowarr["kapowarr"]
         suwayomi["suwayomi"]
-        tranga["tranga"]
     end
 
     subgraph Organize["Organize & Metadata"]
@@ -108,21 +106,20 @@ flowchart LR
     end
 
     mangarr --> suwayomi
-    mangarr --> tranga
     komf --> kavita
 
     classDef acquisition fill:#81D4FA,stroke:#0277BD,color:#000
     classDef organize fill:#FFE082,stroke:#F57C00,color:#000
     classDef reader fill:#90EE90,stroke:#2E7D32,color:#000
 
-    class kapowarr,suwayomi,tranga acquisition
+    class kapowarr,suwayomi acquisition
     class komf,mangarr organize
     class kavita reader
 
-    %% MEANING: Reading domain comics/manga flow -- mangarr organizes completed downloads from both manga acquisition apps (suwayomi, tranga); komf fetches metadata into kavita, the shared reader
+    %% MEANING: Reading domain comics/manga flow -- mangarr organizes completed downloads from the manga acquisition app (suwayomi); komf fetches metadata into kavita, the shared reader
     %% COLOR: Blue = acquisition, Orange = organize/metadata, Green = reader
     %% GOTCHA: kapowarr has no manifest-declared edge to any other in-domain app -- its comic downloads land on the shared media NFS mount with no other app referencing that specific path
-    %% NAVIGATION: Left-to-right -- mangarr pulls from both manga acquisition apps; komf feeds metadata into kavita independently
+    %% NAVIGATION: Left-to-right -- mangarr pulls from suwayomi; komf feeds metadata into kavita independently
 ```
 <!-- generated:end -->
 
@@ -131,7 +128,7 @@ flowchart LR
 
 - auth (outbound): [bookorbit](../../../kubernetes/apps/entertainment/bookorbit) enables OIDC login against pocket-id (`OIDC_ALLOW_LOCAL_ISSUERS` lets pocket-id's internal-gateway issuer through the SSRF guard) per its HelmRelease env.
 - auth (outbound): [shelfmark](../../../kubernetes/apps/downloads/shelfmark) authenticates via pocket-id OIDC (`OIDC_DISCOVERY_URL` points at `id.${SECRET_DOMAIN}`) per its HelmRelease env.
-- downloads (outbound): [suwayomi](../../../kubernetes/apps/downloads/suwayomi) and [tranga](../../../kubernetes/apps/downloads/tranga) use [flaresolverr](../../../kubernetes/apps/downloads/flaresolverr) to solve Cloudflare/DDoS-Guard challenges (`server.flareSolverrUrl`/`FLARESOLVERR_URL` pointing at `flaresolverr.downloads.svc.cluster.local:8191`), per their HelmRelease.
+- downloads (outbound): [suwayomi](../../../kubernetes/apps/downloads/suwayomi) uses [flaresolverr](../../../kubernetes/apps/downloads/flaresolverr) to solve Cloudflare/DDoS-Guard challenges (`server.flareSolverrUrl` pointing at `flaresolverr.downloads.svc.cluster.local:8191`), per its HelmRelease.
 <!-- generated:end -->
 
 <!-- curated -->

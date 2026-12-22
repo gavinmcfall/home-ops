@@ -198,7 +198,7 @@ home-ops/
 | entertainment | Media serving | plex, jellyfin, immich, audiobookshelf, overseerr, tautulli, kavita, calibre-web, fileflows, wizarr, peertube, stash, pasta |
 | external-secrets | Secret sync | external-secrets operator |
 | flux-system | GitOps | flux-operator, flux-instance, weave-gitops |
-| games | Gaming | romm, pelican, pelican-dev |
+| games | Gaming | romm, pelican |
 | home | Home apps | homepage, linkwarden, paperless, bookstack, searxng, bentopdf, filebrowser, atuin, manyfold, thelounge, smtp-relay |
 | home-automation | IoT | home-assistant, n8n, teslamate |
 | kube-system | Core k8s | cilium, coredns, metrics-server |
