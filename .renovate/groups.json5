@@ -71,6 +71,19 @@
       minimumGroupSize: 2,
     },
     {
+      description: "Tdarr Group",
+      groupName: "tdarr",
+      // Server and node must run the same version. Ungrouped, Renovate raised
+      // one PR per image (#3011/#3306 for 2.96, #3012/#3307 for 3.14), and
+      // none of them could be merged on its own.
+      matchDatasources: ["docker"],
+      matchPackageNames: ["/haveagitgat/tdarr/"],
+      group: {
+        commitMessageTopic: "{{{groupName}}} group",
+      },
+      minimumGroupSize: 2,
+    },
+    {
       description: "Talos Group",
       groupName: "talos",
       matchDatasources: ["docker"],
