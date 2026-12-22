@@ -39,7 +39,7 @@ spec:
         manager:
           image:
             repository: quay.io/cephcsi/ceph-csi-operator
-            tag: v1.1.1@sha256:201d76d69b85654f4d1260e59eb4cfc7e5abce4fbb718caf22ddcf2d68863b9c
+            tag: v1.1.2@sha256:1453cd71936f25ed04c9fb16674839922460439f8b3e565af1f91652d1171983
     image:
       repository: ghcr.io/rook/ceph
     monitoring:
