@@ -106,6 +106,5 @@ Known candidates in this repo: `observability/exportarr-sonarr` (metrics), `down
 - 📄 `sonarr-secret` keys — `INIT_POSTGRES_*` and `SONARR__POSTGRES__*`, confirming Postgres-backed state
 - 📚 [Sonarr releases](https://github.com/Sonarr/Sonarr/releases) — check for a non-prerelease v5.0.0 before starting
 - 📚 [home-operations containers](https://github.com/home-operations/containers) — the image this repo actually consumes
-- Plan: `rook-ceph-1.21-upgrade-plan.md`, `talos-1.13-upgrade-plan.md` — unrelated, but all three compete for the same maintenance attention
 
 **Error policy:** a failed migration is a restore, not a retry. Stop at the first instance that fails, restore its database, and do not proceed to the remaining instances.
