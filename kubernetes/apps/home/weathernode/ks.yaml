@@ -29,7 +29,5 @@ spec:
       VOLSYNC_CAPACITY: 5Gi
       VOLSYNC_MINUTE: "47"
       VOLSYNC_B2_MINUTE: "29"
-      # The entrypoint hands the volume to www-data; back it up and restore
-      # it as the same user.
-      VOLSYNC_UID: "33"
-      VOLSYNC_GID: "33"
+      # The mover stays on the default 568. The NFS Kopia repository refuses
+      # uid 33 (www-data), and the entrypoint re-owns restored files anyway.
