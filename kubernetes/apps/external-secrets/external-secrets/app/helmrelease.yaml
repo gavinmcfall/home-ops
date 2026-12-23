@@ -26,6 +26,10 @@ spec:
   values:
     installCRDs: true
     replicaCount: 2
+    # Without leader election both replicas reconcile every ExternalSecret and
+    # race to create the same Secret. With it one works and the other takes
+    # over when its lease expires (15s by default).
+    leaderElect: true
     serviceMonitor:
       enabled: true
       interval: 1m
