@@ -1,0 +1,47 @@
+---
+# Every request goes through pocket-id at the gateway; WeatherNode has no OIDC
+# login of its own. Station data is pulled from a cloud API, so no path needs
+# to bypass this.
+#
+# Sessions last 30 days without lengthening pocket-id's own sign-in:
+#   - offline_access unties the refresh token from the pocket-id session,
+#     which otherwise ends it with that session (24h by default).
+#   - pocket-id refresh tokens are opaque, so Envoy can't read an expiry from
+#     them and sets the refresh-token cookie from defaultRefreshTokenTTL.
+#   - the pocket-id client's refresh-token lifetime must be at least 30 days
+#     (its default for new clients is 30 days).
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: ${APP}-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ${APP}
+  oidc:
+    provider:
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: ${APP}-oidc-provider
+          port: 1411
+      issuer: "https://id.${SECRET_DOMAIN}"
+      authorizationEndpoint: "https://id.${SECRET_DOMAIN}/authorize"
+      tokenEndpoint: "https://id.${SECRET_DOMAIN}/api/oidc/token"
+    clientIDRef:
+      name: "${APP}-oidc"
+    clientSecret:
+      name: "${APP}-oidc"
+    redirectURL: "https://weather.${SECRET_DOMAIN}/oauth2/callback"
+    # Not /logout: WeatherNode's own sign-out is POST /logout, which the
+    # gateway would otherwise swallow.
+    logoutPath: "/oauth2/logout"
+    scopes: ["openid", "profile", "email", "offline_access"]
+    refreshToken: true
+    defaultRefreshTokenTTL: 720h
+    # Pinned so recreating this policy doesn't rename the cookies and sign
+    # everyone out.
+    cookieNames:
+      suffix: ${APP}
