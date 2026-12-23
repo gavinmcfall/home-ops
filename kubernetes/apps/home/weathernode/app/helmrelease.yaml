@@ -1,0 +1,149 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/common-4.4.0/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app weathernode
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      weathernode:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/centauri/weathernode
+              tag: v2026.12.0@sha256:1cd2d04f63e0485e3de5135ec1d9e122089cecd89b84bd4dc1e5b020d87f2927
+            env:
+              APP_ENV: production
+              APP_DEBUG: "false"
+              APP_URL: https://weather.${SECRET_DOMAIN}
+              APP_TIMEZONE: ${TIMEZONE}
+              TZ: ${TIMEZONE}
+              CONTAINERIZED: "true"
+              DB_CONNECTION: sqlite
+              DB_DATABASE: /var/lib/weathernode/database.sqlite
+              CACHE_STORE: file
+              # TLS ends at the gateway, but the browser only ever sees https.
+              SESSION_SECURE_COOKIE: "true"
+              # WeatherNode's own admin login, in minutes: 30 days, to match
+              # the pocket-id session in front of it.
+              SESSION_LIFETIME: "43200"
+              DOCKER_AUTO_MIGRATE: "true"
+              DOCKER_AUTO_SEED: "true"
+              # One pod: supervisord runs the Laravel scheduler beside nginx
+              # and php-fpm, in place of upstream's second compose container.
+              DOCKER_RUN_SCHEDULER: "true"
+              # No ADMIN_EMAIL/ADMIN_PASSWORD: create the first admin at
+              # /setup/admin, which sits behind pocket-id like the rest.
+            envFrom:
+              - secretRef:
+                  name: weathernode-secret
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /up
+                    port: &port 80
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /up
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  # First start runs migrations and seeding before nginx serves.
+                  failureThreshold: 30
+            # The image starts as root: the entrypoint fixes volume ownership,
+            # nginx binds :80, and php-fpm, nginx workers and artisan all drop
+            # to www-data (uid 33). The entrypoint also writes the php-fpm pool
+            # and scheduler config into the image filesystem, so it can't be
+            # read-only.
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop: ["ALL"]
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "NET_BIND_SERVICE"]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              # The entrypoint sizes the php-fpm pool from this limit
+              # (60% / 64 MB per worker, so about 9 workers at 1Gi).
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        runAsNonRoot: false
+        # www-data's gid, so kubelet and the entrypoint agree on volume
+        # ownership and OnRootMismatch doesn't re-chown on every start.
+        fsGroup: 33
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        annotations:
+          external-dns.alpha.kubernetes.io/target: external.${SECRET_DOMAIN}
+        hostnames:
+          - weather.${SECRET_DOMAIN}
+        parentRefs:
+          - name: external
+            namespace: network
+            sectionName: https
+    persistence:
+      # One VolSync-backed PVC: Laravel storage (uploads, file cache, logs)
+      # and the SQLite database, kept outside the app directory as upstream
+      # requires so new migrations are never hidden.
+      data:
+        existingClaim: *app
+        advancedMounts:
+          weathernode:
+            app:
+              - path: /var/www/html/storage
+                subPath: storage
+              - path: /var/lib/weathernode
+                subPath: db
+      # Compiled package/service manifests. Rebuilt on start, so a new image
+      # never runs against a stale one.
+      bootstrap-cache:
+        type: emptyDir
+        advancedMounts:
+          weathernode:
+            app:
+              - path: /var/www/html/bootstrap/cache

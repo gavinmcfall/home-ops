@@ -33,3 +33,4 @@ resources:
   - ./spyglass/ks.yaml
   - ./thelounge/ks.yaml
   - ./unifi-update-reminder/ks.yaml
+  - ./weathernode/ks.yaml
