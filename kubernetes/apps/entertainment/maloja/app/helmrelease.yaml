@@ -35,7 +35,7 @@ spec:
             image:
               # NOTE: digest lifted from a community mirror — verify against docker.io before prod.
               repository: docker.io/krateng/maloja
-              tag: 3.2.12@sha256:ee3898b0b4e820a3153a27e08fa8e4a6d697b6d1b54b28339c57912942e59a40
+              tag: 3.2.13@sha256:98a1f0cb0aa21dea8eef92302cace537b88e6e07118db84afd5c51ec5abf7442
             env:
               MALOJA_DATA_DIRECTORY: /data
             envFrom:
