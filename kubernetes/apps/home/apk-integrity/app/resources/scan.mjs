@@ -112,12 +112,22 @@ async function main() {
   if (await exists(manifest)) {
     const entries = JSON.parse(await fs.readFile(manifest, 'utf8'));
     if (!Array.isArray(entries)) throw Error('sources.json must be an array');
+    const cursorFile = path.join(data, 'sources.cursor');
+    const saved = Number(await fs.readFile(cursorFile, 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return 0;
+      throw error;
+    }));
+    const start = Number.isSafeInteger(saved) && saved >= 0 && saved < entries.length ? saved : 0;
     let downloads = 0;
-    for (const entry of entries) {
+    for (let offset = 0; offset < entries.length && downloads < 10; offset++) {
+      const index = (start + offset) % entries.length;
+      const entry = entries[index];
       try {
         if (!/^[a-f0-9]{64}$/.test(entry.sha256) || typeof entry.package !== 'string') throw Error('package and lowercase SHA-256 required');
         if (await exists(resultPath(entry.sha256))) continue;
-        if (downloads >= 10) break;
+        // Advance before fetching so even an interrupted job yields to the next source.
+        await fs.writeFile(cursorFile + '.tmp', String((index + 1) % entries.length));
+        await fs.rename(cursorFile + '.tmp', cursorFile);
         downloads++;
         await record(await download(entry.url), { kind: 'operator_url', package_claim: entry.package, version_claim: entry.version || null }, entry.sha256);
       } catch (e) { errors++; console.error('Download failed:', e.message); }

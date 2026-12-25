@@ -10,7 +10,8 @@ The scheduled job starts suspended. Review source permissions, render and valida
 
 Inputs on the data PVC:
 - inbox/: authorized standalone APKs owned or supplied by the operator.
-- sources.json: optional operator-controlled JSON array of objects with `package`, `version` (optional), `url` (direct HTTPS APK URL), and `sha256` (expected lowercase SHA-256). Use sources that permit automated downloads; redirects are not followed. Treat this file as trusted configuration, not public input. Ten new URL downloads per run.
+- sources.json: optional operator-controlled JSON array of objects with `package`, `version` (optional), `url` (direct HTTPS APK URL), and `sha256` (expected lowercase SHA-256). Use sources that permit automated downloads; redirects are not followed. Treat this file as trusted configuration, not public input. Each run attempts up to ten downloads, skipping existing results and visiting each entry at most once. Failed attempts count toward the limit and cause a nonzero exit.
+- sources.cursor: zero-based index of the next manifest entry. The scanner saves it before each attempt and wraps around at the end. A missing or out-of-range cursor restarts at the first entry.
 - results/: JSON results, one per unique APK hash and scanner schema version. Package/version fields from the manifest are explicitly claims, not verified APK metadata.
 
 Classification: integrity_indicators_found, no_static_integrity_indicators, incomplete. Root-detection indicators are recorded separately in matches. Every result has enforcement: unknown. SDK presence may be unused; obfuscation, native code, dynamic loading, server enforcement, split APKs and other mechanisms can escape this scan. No negative result establishes compatibility.
@@ -27,4 +28,4 @@ Limits: 256 MiB per APK, 64 MiB per DEX, 128 MiB total inflated DEX per APK. Rea
 
 ## Local smoke test
 
-From this directory, run `python3 test_scan.py` (Node and Python required). Synthetic ZIPs include only mock DEX strings; this is a test of marker detection, not real-world enforcement or APK validity.
+From this directory, run `python3 test_scan.py` (Node and Python required). Mock HTTP responses test queue rotation and deduplication without network access. Synthetic ZIPs include only mock DEX strings; this is a test of marker detection, not real-world enforcement or APK validity.
