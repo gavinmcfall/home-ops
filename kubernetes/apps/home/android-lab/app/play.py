@@ -78,16 +78,52 @@ def target(app):
     return listing_target(xml[start:end+12], app)
 
 
+def classify_screen(xml,app):
+    nodes=list(ElementTree.fromstring(xml).iter('node'))
+    if any(n.get('package') not in (STORE,'com.android.systemui') for n in nodes):
+        raise RuntimeError('Unexpected window. Check device.')
+    labels={n.get('text','') for n in nodes if n.get('package')==STORE}
+    if labels.intersection({'Continue','Accept','Sign in','Buy','Subscribe','Verify','Agree','Allow','Confirm','Next','Cancel'}):
+        raise RuntimeError('Prompt or pending action. Check Play.')
+    if any(any(msg in label.lower() for msg in ("isn't available in your country","is not available in your country",
+            "isn't compatible","not compatible with","isn't available for your device","not available on this device",
+            "won't work for your device","was made for an older version")) for label in labels):
+        return 10
+    if app['title'] in labels or app['publisher'] in labels or 'Install' in labels:
+        return 11
+    return None
+
+
+def stable_listing(app):
+    previous=None
+    last=None
+    for _ in range(5):
+        time.sleep(2)
+        text=adb('exec-out','uiautomator','dump','/dev/tty')
+        start,end=text.find('<hierarchy'),text.rfind('</hierarchy>')
+        if start<0 or end<0:
+            previous=last=None
+            continue
+        xml=text[start:end+12]
+        last=classify_screen(xml,app)
+        if last==10:
+            raise SystemExit(10)
+        point=listing_target(xml,app)
+        if point and previous==point:
+            return point
+        previous=point
+    if last==11:
+        raise SystemExit(11)
+    raise RuntimeError('Check Play before resuming. No tap sent.')
+
+
 def install(app):
     pkg = app['id']
     if installed(pkg):
         return 'already installed from Google Play'
     adb('shell','am','start','-W','-a','android.intent.action.VIEW',
         '-d','market://details?id='+pkg,'-p',STORE)
-    time.sleep(2)
-    point = target(app)
-    if not point or target(app) != point:
-        raise RuntimeError('Listing ambiguous or needs manual review. No tap sent.')
+    point=stable_listing(app)
     focus = adb('shell','dumpsys','window','windows')
     # Some Android versions omit current focus from the windows subcommand.
     if 'mCurrentFocus=' not in focus:
@@ -95,7 +131,7 @@ def install(app):
     if not any('mCurrentFocus=' in line and ' '+STORE+'/' in line for line in focus.splitlines()):
         raise RuntimeError('Google Play lost focus. No tap sent.')
     adb('shell','input','tap',*map(str,point))
-    for _ in range(30):
+    for _ in range(135):
         time.sleep(3)
         if installed(pkg):
             return 'installed from Google Play'

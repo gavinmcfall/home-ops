@@ -6,6 +6,14 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export XDG_RUNTIME_DIR=/tmp/android-runtime
 mkdir -p "$ANDROID_HOME" "$XDG_RUNTIME_DIR" .android/avd/lab.avd
 chmod 700 "$XDG_RUNTIME_DIR"
+# This single-replica Recreate deployment owns the AVD. Container restarts
+# preserve both the emptyDir and stale PID files from the previous process.
+exec 9>"$HOME/.android/avd/lab.worker.lock"
+flock -n 9 || exit 1
+if pgrep -f '^([^ ]*/)?(qemu-system-|Xtigervnc)' >/dev/null; then exit 1; fi
+for lock in .android/avd/lab.avd/{hardware-qemu.ini,multiinstance}.lock /tmp/.X91-lock /tmp/.X11-unix/X91 "$XDG_RUNTIME_DIR/vnc.sock"; do
+  if [[ -f "$lock" || -S "$lock" ]]; then mv -- "$lock" "$lock.previous"; fi
+done
 install_zip() {
   local archive=$1 checksum=$2 dest=$3 folder=$4
   local parent="$ANDROID_HOME/$dest"

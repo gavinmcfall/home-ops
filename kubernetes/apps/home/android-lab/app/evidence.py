@@ -251,6 +251,8 @@ def retire(queue,jobs,execute=False,fresh=False):
             apps=json.loads((STATE/'catalogue/master.json').read_text())['apps']
             capture(db,next(a for a in apps if a['id']==jobs[0][1]),context())
         backup(db)
+        if fresh and not execute:
+            return
         for job,pkg in jobs:
             if db.execute('SELECT 1 FROM removals WHERE job=?',(job,)).fetchone():
                 continue

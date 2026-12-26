@@ -21,6 +21,14 @@ kubectl -n home logs deploy/android-lab -c android --tail=12
 
 Verify title, publisher and package before approval. Select up to five packages per action. Approval and installation require separate confirmations. Pause stops the next job. Resolve ambiguous listings and low space before resuming. Never accept payment, sign in to test apps or infer compatibility from marker absence. Inspect Versions to compare evidence and scanner revisions.
 
+## Unattended catalogue pass
+
+Run `python3 /lab/manager.py start-catalogue` once inside the Android container after the operator authorizes the current catalogue. This freezes the remaining package IDs and listing identities in queue.sqlite. Later catalogue changes and prior jobs stay outside this pass. No PC process is required. The same Pause and Resume controls govern manual and automatic work. Pause takes effect before the next install. Check the dashboard counter and Needs attention filter for exceptions.
+
+The worker checks current US Play title, developer, identifier and zero price, then looks for a package association or Play link on the listed publisher site over HTTPS. This checks listing consistency and does not authenticate the publisher's legal identity. Only a stable matching on-device listing gets an install tap. Each install appears on the signed-in account. Keep the emulator idle. App-specific skips advance the queue. An account prompt, interrupted install, low storage or archive failure can stop the pass for review. Play lookup outages trigger a 15-minute delay. A finished pass can include deferred apps.
+
+Inspect per-package outcomes, publisher links, timestamps and job IDs in the campaign table. The queue and reports persist on the state claim. Restore them together to avoid reprocessing earlier installs.
+
 ## Evidence retention
 
 Only new successful queue installs qualify for automatic removal. Leave the emulator idle. The worker checks Play provenance, job timing, Android launch flags, current APK hashes and SDK 35 signatures. Baseline controls, system apps, used apps and partial scans stay installed. A verification failure pauses further installs. Check the archive and device before resuming.
