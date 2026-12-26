@@ -149,6 +149,7 @@ class TestQueue(unittest.TestCase):
         (manager.state/'catalogue/master.json').write_text(json.dumps({'apps':entries}))
         db=self.db
         campaign.begin(db,entries,['org.demo.known'])
+        self.assertEqual(campaign.summary(db)['upcoming'],[a['id'] for a in entries[:5]])
         with self.assertRaises(ValueError):
             campaign.begin(db,entries,[])
         with patch('campaign.lookup',return_value=('Publisher link unconfirmed','')):
@@ -166,6 +167,8 @@ class TestQueue(unittest.TestCase):
             self.assertFalse(manager.process(db))
         result=campaign.summary(db)
         self.assertEqual(result['mode'],'Finished')
+        self.assertEqual(result['upcoming'],[])
+        self.assertEqual(result['recent'][0],('org.demo.six','Unavailable on device'))
         self.assertEqual(result['counts'],{'Publisher link unconfirmed':1,'Paid or unverified':1,'Unavailable on device':5})
         self.assertEqual(db.execute('SELECT count(*) FROM jobs').fetchone(),(5,))
 

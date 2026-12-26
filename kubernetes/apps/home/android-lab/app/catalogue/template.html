@@ -4,15 +4,38 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#192f3b;background:#f3f6f6;font:15px/1.5 "Segoe UI",system-ui,sans-serif}header{background:#112f39;color:white}main,.wrap{max-width:1470px;margin:auto;padding:23px 4vw}.brand,.line,nav,.tools,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.brand{font-weight:650;letter-spacing:.06em;font-size:14px}.brand svg{width:30px}.date{margin-left:auto;color:#b2d4d5;font-weight:400;letter-spacing:0}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.035em;margin:19px 0 3px;line-height:1.14}.intro{color:#cce2e4;margin:6px 0 4px}.line{justify-content:space-between;gap:16px}button,input,select{font:inherit;border:1px solid #c7d6d7;border-radius:8px;background:white;color:#153744;padding:9px 12px;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover{border-color:#008579}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #40beb7}header button{background:#86e4c9;border:0;font-weight:650}nav button{flex:1 1 auto;padding:12px;text-align:left;font-size:14px;font-weight:600}nav button span{float:right;font-weight:400;margin-left:8px}nav button[aria-pressed=true]{background:#006c65;color:white;border-color:#006c65}.tools{margin:17px 0 13px}input{flex:2 1 275px}select{flex:1 1 130px;max-width:245px}#notice{margin:13px 0;color:#4c656f;font-size:14px}.frame{border:1px solid #d4dfdf;border-radius:12px;background:white;overflow:hidden}.scroller{overflow:auto;max-height:68vh}table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:14px}th{position:sticky;top:0;background:#e6eeef;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#38515a;white-space:nowrap}th,td{padding:12px 15px;border-bottom:1px solid #e1e9ea}tr:hover td{background:#f4fbfa}td:first-child{min-width:250px;max-width:420px}td:nth-child(2){min-width:148px}td:nth-child(3){min-width:150px}a{color:#006c65;text-decoration:none}a:hover{text-decoration:underline}td a{font-weight:650}small{display:block;color:#58717b;font-size:12px;margin-top:2px;overflow-wrap:anywhere}.pkg{font:12px Consolas,monospace;color:#435a61;max-width:370px;overflow-wrap:anywhere}b.tag{font-size:12px;font-weight:550;padding:4px 7px;display:inline-block;white-space:nowrap;border-radius:6px;background:#eff3f4;color:#506470}.tag.hit{background:#ffefd8;color:#884712}.tag.neg{background:#e0edf9;color:#1f577b}.copy{font-size:12px;white-space:nowrap;padding:6px 9px}footer{padding:12px 15px;justify-content:space-between}footer button{padding:6px 11px;font-size:13px}button:disabled{opacity:.4;cursor:default}details{margin-top:18px;color:#415b65;font-size:14px;max-width:950px}summary{font-weight:600}#results{font-weight:600}#empty{padding:24px;text-align:center}p{margin:10px 0}#page{font-size:13px;color:#59727d}@media(max-width:720px){.wrap,main{padding:16px}.date{font-size:12px}.tools>*{max-width:100%}nav button{flex:1 1 42%;font-size:12px}nav{gap:6px}th,td{padding:9px}td:first-child{min-width:195px}.scroller{max-height:60vh}}
 .labbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0;font-size:14px}.labbar a{font-weight:600}.labbar span{flex:1 1 220px}.labbar button,.manage{padding:6px 11px;font-size:13px}.primary{background:#006c65;color:white;border-color:#006c65}.manage{margin-right:7px;white-space:nowrap}dialog{color:inherit;width:min(455px,94vw);border:none;border-radius:16px;padding:24px;box-shadow:0 16px 60px #112f3933;overflow-wrap:anywhere}dialog::backdrop{background:#09283288}dialog h2{margin:0 0 12px;line-height:1.2}dialog .line{margin-top:20px}#jobs>div{border-bottom:1px solid #d4dfdf;padding:10px 0}#jobs button{float:right}.labcell{min-width:165px}#feedback{color:#884712}
+#runPanel{padding:16px 20px;margin-bottom:18px;border:1px solid #bdd8d2;border-radius:14px;background:white;font-variant-numeric:tabular-nums}
+#runPanel .line{margin:0;justify-content:space-between}
+#runState{font-size:14px;color:#00665e;background:#ddf6ed;padding:3px 10px;border-radius:20px}
+#runPanel[data-warn] #runState{color:#804004;background:#fff0d8}
+#runPanel h2{font-size:18px;margin:0}
+#runCount{font-weight:650}
+#runMeter{display:block;width:100%;height:13px;margin:12px 0;border:0;border-radius:8px;background:#e0ecea;overflow:hidden;appearance:none;accent-color:#00786e}
+#runMeter::-webkit-progress-bar{background:#e0ecea}
+#runMeter::-webkit-progress-value{background:#00786e;border-radius:8px}
+#runMeter::-moz-progress-bar{background:#00786e}
+#runStats{color:#43616a;font-size:14px}
+#runTask{margin-top:6px;overflow-wrap:anywhere;font-weight:600}
+#jobList{max-height:85vh;overflow:auto}
+#jobList h3{font-size:15px;color:#00665e;margin:18px 0 4px}
+#jobList li{padding:3px 0}
+#jobList ol{margin:4px 0;padding-left:23px}
+#jobList small{display:block}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#86e4c9" d="M16 1 29 6v9c0 8-6 13-13 16C9 28 3 23 3 15V6Z"/><path fill="#112f39" d="M12 9 23 16 12 23Z"/></svg> PLAY LAB <span class="date" id="date"></span></div>
 <div class="line"><div><h1>App catalogue</h1><p class="intro" id="intro"></p></div><button id="export">Download filtered CSV ↓</button></div></div></header>
-<main><nav id="tabs" aria-label="Catalogue views"></nav><p id="notice"></p>
+<main>
+<section id="runPanel" hidden aria-labelledby="runHeading">
+<div class="line"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 id="runHeading">Catalogue progress</h2><strong id="runState"></strong></div><span id="runCount"></span></div>
+<progress id="runMeter" aria-labelledby="runHeading" aria-describedby="runCount"></progress>
+<div class="line"><div><div id="runStats"></div><div id="runTask"></div></div><button id="viewRun">View queue →</button></div>
+</section>
+<nav id="tabs" aria-label="Catalogue views"></nav><p id="notice"></p>
 <div id="lab" hidden>
 <div class="labbar"><button id="queue">Install queue</button><button id="approvedOnly" aria-pressed="false">Approved only</button><span id="updated"></span><a href="/" target="_blank" rel="noopener">Open emulator ↗</a><button id="refresh">Refresh</button></div>
 <p role="status" id="feedback"></p>
 <dialog id="confirmLab" aria-labelledby="operation"><h2 id="operation"></h2><strong id="appName"></strong><small id="publisher"></small><p class="pkg" id="packageId"></p><p id="explain"></p><div class="line"><button id="dismiss">Go back</button><button class="primary" id="commit"></button></div></dialog>
-<dialog id="jobList" aria-labelledby="jobTitle"><div class="line"><h2 id="jobTitle">Install queue</h2><button id="closeJobs">Close</button></div><small>Active requests and the 30 most recent jobs. Times in UTC.</small><div id="jobs"></div></dialog>
+<dialog id="jobList" aria-labelledby="jobTitle"><div class="line"><h2 id="jobTitle">Catalogue queue</h2><button id="closeJobs">Close</button></div><div id="runQueue"></div><h3>Install requests</h3><small>Active requests and the 30 most recent jobs. Times in UTC.</small><div id="jobs"></div></dialog>
 </div>
 <div class="tools"><input type="search" id="search" placeholder="Find an app, publisher or package ID" aria-label="Search catalogue"><select id="group" aria-label="Category"><option value="">All categories</option></select><select id="market" aria-label="Source market"><option value="">All markets</option></select><select id="status" aria-label="Scan status"><option value="">All scan results</option><option>Not scanned</option><option>Markers found</option><option>No DEX markers</option><option>Incomplete</option></select><button id="reset">Reset</button></div>
 <div class="frame"><div class="scroller"><table><thead><tr><th>App / publisher</th><th>Category / market</th><th>Chart position</th><th>Scan evidence</th><th>Package</th></tr></thead><tbody></tbody></table><div hidden id="empty">No matches. Clear the filters or switch to All apps.</div></div>
