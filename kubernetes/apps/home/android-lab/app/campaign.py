@@ -26,6 +26,9 @@ def summary(db):
         return None
     counts=dict(db.execute('SELECT outcome,count(*) FROM campaign GROUP BY outcome'))
     return dict(mode=mode,total=sum(counts.values()),counts=counts,retry=int(ops.setting(db,'retry_at','0')),
+                upcoming=[r[0] for r in db.execute("SELECT package FROM campaign WHERE outcome='Pending' ORDER BY rowid LIMIT 5")],
+                recent=db.execute("""SELECT package,outcome FROM campaign WHERE outcome NOT IN
+                    ('Pending','Active','Paid or unverified') ORDER BY updated DESC,rowid DESC LIMIT 5""").fetchall(),
                 review=dict(db.execute("SELECT package,outcome FROM campaign WHERE outcome NOT IN ('Pending','Active','Archived')")),
                 current=db.execute("SELECT package FROM campaign WHERE outcome='Active'").fetchone())
 

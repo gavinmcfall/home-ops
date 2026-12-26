@@ -115,10 +115,36 @@ if(location.protocol==='https:'){
   health.textContent=[s.pause,Date.now()/1000-s.last_ok>1800?'Inventory overdue':'','Android '+gib(s.guest)+' free','Ceph '+gib(s.ceph)+' free',all.filter(x=>x.scan==='Incomplete').length+' incomplete',all.filter(x=>!x.checked).length+' unscanned'].filter(Boolean).join(' · ');
   const approved=new Set(s.approved),base=new Set(s.baseline);
   const run=s.campaign;
+  $('runPanel').hidden=!run;
+  const detail=$('runQueue');
+  detail.replaceChildren();
   if(run){
-   const done=run.total-(run.counts.Pending||0)-(run.counts.Active||0);
-   const label=s.pause?'Paused':run.retry>Date.now()/1000?'Play lookup retry at '+new Date(run.retry*1000).toLocaleTimeString():run.mode;
-   health.textContent='Catalogue · '+label+' · '+done+' of '+run.total+' processed · '+(run.counts.Archived||0)+' archived · '+Object.keys(run.review).length+' deferred'+(run.current?' · '+run.current[0]:'')+' · '+health.textContent;
+   const pending=run.counts.Pending||0,done=run.total-pending-(run.counts.Active||0);
+   const waiting=run.retry>Date.now()/1000;
+   const label=s.pause?'Paused':waiting?'Waiting for Play':run.mode;
+   const title=id=>byId.get(id)?.title||id;
+   const id=run.current?.[0],stage=s.jobs.find(j=>j[1]===id)?.[2];
+   const verb=({running:'Installing',queued:'Queued',scanned:'Verifying archive for','awaiting scan':'Scanning'})[stage]||'Processing';
+   const upcoming=run.upcoming||[];
+   const task=s.pause|| (waiting?'Retry at '+new Date(run.retry*1000).toLocaleTimeString():
+     id?verb+' · '+title(id):upcoming.length?'Next for verification · '+title(upcoming[0]):'No remaining candidates');
+   $('runState').textContent=label;
+   $('runPanel').toggleAttribute('data-warn',Boolean(s.pause||waiting));
+   $('runCount').textContent=fmt(done)+' of '+fmt(run.total)+' processed · '+(done*100/(run.total||1)).toFixed(1)+'%';
+   $('runMeter').max=run.total||1;
+   $('runMeter').value=done;
+   $('runStats').textContent=fmt(run.total-done)+' remaining · '+fmt(run.counts.Archived||0)+' archived · '+fmt(Object.keys(run.review).length)+' deferred';
+   $('runTask').textContent=task;
+   el('strong',label+' · '+task,detail);
+   el('small',$('runCount').textContent+' · '+$('runStats').textContent,detail);
+   el('h3','Up next for verification · '+fmt(pending)+' pending',detail);
+   el('small','Only verified, available apps enter the install queue. Processed includes deferred apps.',detail);
+   const list=el('ol','',detail);
+   for(const pkg of upcoming)el('li',title(pkg),list);
+   if(run.recent?.length){
+    el('h3','Recent outcomes',detail);
+    for(const [pkg,outcome] of run.recent)el('div',title(pkg)+' · '+outcome,detail);
+   }
   }
   const installed=new Map(s.inventory.apps.map(a=>[a.id,a.status]));
   const inventory=new Map(s.inventory.apps.map(a=>[a.id,a]));
@@ -152,7 +178,7 @@ if(location.protocol==='https:'){
   selection();
   $('intro').textContent=fmt(all.length)+' unique packages · '+all.filter(x=>x.checked).length+' scanned · '+approved.size+' approved for Play Lab';
   $('updated').textContent=s.inventory.checked_at?'Inventory checked '+new Date(s.inventory.checked_at).toLocaleString():'Waiting for inventory';
-  $('queue').textContent='Install queue · '+active.size+' active';
+  $('queue').textContent=run?'Catalogue queue · '+fmt(run.counts.Pending||0)+' pending':'Install queue · '+active.size+' active';
   $('jobs').replaceChildren();
   if(!s.jobs.length)el('p','No install requests yet.',$('jobs'));
   for(const [num,id,status,stamp] of s.jobs){
@@ -233,10 +259,19 @@ if(location.protocol==='https:'){
    }
    const key=JSON.stringify(s);
    if(last!==key){display(s);last=key}
-  }catch(e){$('feedback').textContent=e.message}
+  }catch(e){
+   $('feedback').textContent=e.message;
+   if(!$('runPanel').hidden){
+    $('runState').textContent='Update failed';
+    $('runPanel').toggleAttribute('data-warn',true);
+    $('runTask').textContent='Showing last known counts. Retrying in 10 seconds.';
+    last='';
+   }
+  }
   finally{polling=false}
  }
  $('queue').onclick=()=>{$('jobList').showModal();update()};
+ $('viewRun').onclick=$('queue').onclick;
  $('closeJobs').onclick=()=>$('jobList').close();
  $('refresh').onclick=()=>{last='';$('feedback').textContent='';update()};
  function toggle(on){
