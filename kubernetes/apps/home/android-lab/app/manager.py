@@ -2,6 +2,7 @@
 import gzip, json, os, secrets, shutil, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 import operations as ops
+import evidence
 
 state = Path('/state')
 lab = Path('/lab')
@@ -83,6 +84,7 @@ def dashboard(db,action,pkg,actor='operator'):
         inventory=state/'discovery.json'
         review=state/'catalogue/review.json'
         return dict(approved=[a['id'] for a in approved(db)],
+                    archived=evidence.archived(state),
                     market=json.loads(review.read_text()) if review.exists() else {},
                     baseline=[a['id'] for a in json.loads(seed('apps.json').read_text())],
                     **ops.telemetry(db),
@@ -152,19 +154,22 @@ def process(db):
         if not db.execute("UPDATE jobs SET status='running',updated=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",row[:1]).rowcount:
             return False
     try:
-        subprocess.run(['python3','/lab/play.py','install',row[1]],timeout=240,check=True)
+        result=subprocess.run(['python3','/lab/play.py','install',row[1]],timeout=240,check=True,stdout=subprocess.PIPE,text=True)
         status = 'awaiting scan'
     except subprocess.SubprocessError:
         status = 'review'
     with db:
         db.execute("UPDATE jobs SET status=?,updated=CURRENT_TIMESTAMP WHERE id=?",(status,row[0]))
         ops.audit(db,status,row[1])
+        if status=='awaiting scan' and result.stdout.strip()==row[1]+' installed from Google Play':
+            ops.put(db,'fresh_job',row[0])
         if status=='review':
             ops.put(db,'pause','Play needs review. Check the listing before resuming.')
     return True
 
 def reconcile(db,inventory):
     items={a['id']:a for a in inventory['apps']}
+    fresh=[]
     with db:
         for job,pkg in db.execute("SELECT id,package FROM jobs WHERE status='awaiting scan'").fetchall():
             item=items.get(pkg,{})
@@ -178,6 +183,16 @@ def reconcile(db,inventory):
             ops.audit(db,status,pkg)
             if status!='scanned':
                 ops.put(db,'pause','Check incomplete or missing evidence before resuming.')
+            elif ops.setting(db,'fresh_job')==str(job):
+                fresh.append((job,pkg))
+    for job,pkg in fresh:
+        try:
+            evidence.retire(db,[(job,pkg)],execute=True,fresh=True)
+        except Exception as err:
+            print('Archive needs review',pkg,type(err).__name__)
+            with db:
+                ops.audit(db,'archive review',pkg)
+                ops.put(db,'pause','Check archive and install status for '+pkg+' before resuming.')
 
 def run(db):
     ops.recover(db)

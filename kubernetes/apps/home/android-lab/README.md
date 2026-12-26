@@ -19,7 +19,15 @@ kubectl -n home get replicationsource android-lab
 kubectl -n home logs deploy/android-lab -c android --tail=12
 ```
 
-Verify title, publisher and package before approval. Select up to five packages per action. Approval and installation require separate confirmations. Pause stops the next job. Resolve ambiguous listings and low space before resuming. Installed apps are retained. Never accept payment, sign in to test apps or infer compatibility from marker absence. Inspect Versions to compare evidence and scanner revisions.
+Verify title, publisher and package before approval. Select up to five packages per action. Approval and installation require separate confirmations. Pause stops the next job. Resolve ambiguous listings and low space before resuming. Never accept payment, sign in to test apps or infer compatibility from marker absence. Inspect Versions to compare evidence and scanner revisions.
+
+## Evidence retention
+
+Only new successful queue installs qualify for automatic removal. Leave the emulator idle. The worker checks Play provenance, job timing, Android launch flags, current APK hashes and SDK 35 signatures. Baseline controls, system apps, used apps and partial scans stay installed. A verification failure pauses further installs. Check the archive and device before resuming.
+
+The private /state/evidence.sqlite database contains builds, artifacts, permissions, matches and removals. Each build includes the original report, listing snapshot, SDK levels and certificate fingerprint. APK files are temporary. Requested permissions do not imply grants. Static findings cannot establish runtime enforcement. The worker verifies a copy on a second Ceph claim at /archive/evidence.sqlite before removal. Both claims share the same cluster. Keep the scheduled backup of /state.
+
+For authorized historical jobs, pause the idle queue and run `python3 /lab/evidence.py preview` in the android container. Review the candidates and snapshot the volume first. Use `python3 /lab/evidence.py cleanup PACKAGE` for one candidate or omit PACKAGE for all eligible jobs. Removal deletes local app data.
 
 Check Prometheus for playlab_last_success_seconds, playlab_available_bytes, playlab_paused and playlab_oldest_request_seconds. Backups use the existing Kopia repository. Confirm lastSyncTime advances. Test a restored clone read-only under deny-all network policy, without mounting KVM or booting Android. Verify SQLite integrity, the evidence files, the SDK and the emulator disk.
 

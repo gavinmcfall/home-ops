@@ -12,6 +12,19 @@ spec:
   resources:
     requests: {storage: 32Gi}
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: playlab-evidence-backup
+  namespace: home
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests: {storage: 1Gi}
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: {name: android-lab, namespace: home}
@@ -111,11 +124,14 @@ spec:
             - {name: scripts, mountPath: /lab, readOnly: true}
             - {name: market, mountPath: /market, readOnly: true}
             - {name: scanner, mountPath: /scanner, readOnly: true}
+            - {name: archive, mountPath: /archive}
             - {name: tmp, mountPath: /tmp}
             - {name: shm, mountPath: /dev/shm}
             - {name: state, mountPath: /usr/bin/xkbcomp, subPath: native-v1/usr/bin/xkbcomp, readOnly: true}
             - {name: state, mountPath: /usr/share/X11/xkb, subPath: native-v1/usr/share/X11/xkb, readOnly: true}
       volumes:
+        - name: archive
+          persistentVolumeClaim: {claimName: playlab-evidence-backup}
         - name: market
           configMap: {name: play-market}
         - name: state
