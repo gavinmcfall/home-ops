@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Lab · App catalogue</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#192f3b;background:#f3f6f6;font:15px/1.5 "Segoe UI",system-ui,sans-serif}header{background:#112f39;color:white}main,.wrap{max-width:1470px;margin:auto;padding:23px 4vw}.brand,.line,nav,.tools,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.brand{font-weight:650;letter-spacing:.06em;font-size:14px}.brand svg{width:30px}.date{margin-left:auto;color:#b2d4d5;font-weight:400;letter-spacing:0}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.035em;margin:19px 0 3px;line-height:1.14}.intro{color:#cce2e4;margin:6px 0 4px}.line{justify-content:space-between;gap:16px}button,input,select{font:inherit;border:1px solid #c7d6d7;border-radius:8px;background:white;color:#153744;padding:9px 12px;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover{border-color:#008579}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #40beb7}header button{background:#86e4c9;border:0;font-weight:650}nav button{flex:1 1 auto;padding:12px;text-align:left;font-size:14px;font-weight:600}nav button span{float:right;font-weight:400;margin-left:8px}nav button[aria-pressed=true]{background:#006c65;color:white;border-color:#006c65}.tools{margin:17px 0 13px}input{flex:2 1 275px}select{flex:1 1 130px;max-width:245px}#notice{margin:13px 0;color:#4c656f;font-size:14px}.frame{border:1px solid #d4dfdf;border-radius:12px;background:white;overflow:hidden}.scroller{overflow:auto;max-height:68vh}table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:14px}th{position:sticky;top:0;background:#e6eeef;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#38515a;white-space:nowrap}th,td{padding:12px 15px;border-bottom:1px solid #e1e9ea}tr:hover td{background:#f4fbfa}td:first-child{min-width:250px;max-width:420px}td:nth-child(2){min-width:148px}td:nth-child(3){min-width:150px}a{color:#006c65;text-decoration:none}a:hover{text-decoration:underline}td a{font-weight:650}small{display:block;color:#58717b;font-size:12px;margin-top:2px;overflow-wrap:anywhere}.pkg{font:12px Consolas,monospace;color:#435a61;max-width:370px;overflow-wrap:anywhere}b.tag{font-size:12px;font-weight:550;padding:4px 7px;display:inline-block;white-space:nowrap;border-radius:6px;background:#eff3f4;color:#506470}.tag.hit{background:#ffefd8;color:#884712}.tag.neg{background:#e0edf9;color:#1f577b}.copy{font-size:12px;white-space:nowrap;padding:6px 9px}footer{padding:12px 15px;justify-content:space-between}footer button{padding:6px 11px;font-size:13px}button:disabled{opacity:.4;cursor:default}details{margin-top:18px;color:#415b65;font-size:14px;max-width:950px}summary{font-weight:600}#results{font-weight:600}#empty{padding:24px;text-align:center}p{margin:10px 0}#page{font-size:13px;color:#59727d}@media(max-width:720px){.wrap,main{padding:16px}.date{font-size:12px}.tools>*{max-width:100%}nav button{flex:1 1 42%;font-size:12px}nav{gap:6px}th,td{padding:9px}td:first-child{min-width:195px}.scroller{max-height:60vh}}
+.labbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0;font-size:14px}.labbar a{font-weight:600}.labbar span{flex:1 1 220px}.labbar button,.manage{padding:6px 11px;font-size:13px}.primary{background:#006c65;color:white;border-color:#006c65}.manage{margin-right:7px;white-space:nowrap}dialog{color:inherit;width:min(455px,94vw);border:none;border-radius:16px;padding:24px;box-shadow:0 16px 60px #112f3933;overflow-wrap:anywhere}dialog::backdrop{background:#09283288}dialog h2{margin:0 0 12px;line-height:1.2}dialog .line{margin-top:20px}#jobs>div{border-bottom:1px solid #d4dfdf;padding:10px 0}#jobs button{float:right}.labcell{min-width:165px}#feedback{color:#884712}
+</style></head>
+<body><header><div class="wrap"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#86e4c9" d="M16 1 29 6v9c0 8-6 13-13 16C9 28 3 23 3 15V6Z"/><path fill="#112f39" d="M12 9 23 16 12 23Z"/></svg> PLAY LAB <span class="date" id="date"></span></div>
+<div class="line"><div><h1>App catalogue</h1><p class="intro" id="intro"></p></div><button id="export">Download filtered CSV ↓</button></div></div></header>
+<main><nav id="tabs" aria-label="Catalogue views"></nav><p id="notice"></p>
+<div id="lab" hidden>
+<div class="labbar"><button id="queue">Install queue</button><button id="approvedOnly" aria-pressed="false">Approved only</button><span id="updated"></span><a href="/" target="_blank" rel="noopener">Open emulator ↗</a><button id="refresh">Refresh</button></div>
+<p role="status" id="feedback"></p>
+<dialog id="confirmLab" aria-labelledby="operation"><h2 id="operation"></h2><strong id="appName"></strong><small id="publisher"></small><p class="pkg" id="packageId"></p><p id="explain"></p><div class="line"><button id="dismiss">Go back</button><button class="primary" id="commit"></button></div></dialog>
+<dialog id="jobList" aria-labelledby="jobTitle"><div class="line"><h2 id="jobTitle">Install queue</h2><button id="closeJobs">Close</button></div><small>Active requests and the 30 most recent jobs. Times in UTC.</small><div id="jobs"></div></dialog>
+</div>
+<div class="tools"><input type="search" id="search" placeholder="Find an app, publisher or package ID" aria-label="Search catalogue"><select id="group" aria-label="Category"><option value="">All categories</option></select><select id="market" aria-label="Source market"><option value="">All markets</option></select><select id="status" aria-label="Scan status"><option value="">All scan results</option><option>Not scanned</option><option>Markers found</option><option>No DEX markers</option><option>Incomplete</option></select><button id="reset">Reset</button></div>
+<div class="frame"><div class="scroller"><table><thead><tr><th>App / publisher</th><th>Category / market</th><th>Chart position</th><th>Scan evidence</th><th>Package</th></tr></thead><tbody></tbody></table><div hidden id="empty">No matches. Clear the filters or switch to All apps.</div></div>
+<footer><span id="results" aria-live="polite"></span><div class="line"><button id="prev">← Previous</button><span id="page"></span><button id="next">Next →</button></div></footer></div>
+<details><summary>How to read the catalogue</summary>
+<p>The US free apps and games charts are separate Google Play snapshots. Each returned 200 positions. The broader 500-app view adds 300 distinct free non-game candidates from US category charts, ordered by category rank, then category and package ID. These candidates have no verified overall rank. Charts change over time.</p>
+<p>Essentials combines US search results, selected finance apps across 33 markets and lab selections. It is a research list. Similar names may be unrelated. Check the publisher and package before approval. Markets show where an app was sourced, not where it is licensed or available. The shortlist is curated for initial review.</p>
+<p>Click an app for its Play listing or a scan result for its JSON evidence. DEX markers indicate a possible integrity check. They do not establish enforcement. No DEX markers does not establish compatibility. Native libraries and remote checks may be missed. Approval allows scanning. Installation requires a separate request.</p>
+</details>
+<script>
+const data=/*DATA*/;
+const all=data.apps, $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US');
+const views=[
+ ['All apps',all,'Each package appears once. Click a title to check its Google Play listing.'],
+ ['Start here',all.filter(x=>x.priority),'A curated first pass for review. Only packages labelled “Approved” are on the lab list.'],
+ ['1 · Essentials',all.filter(x=>x.essential),'US banking, authentication, password managers and everyday apps, plus selected international finance listings.'],
+ ['2 · US apps',all.filter(x=>x.app_rank).sort((a,b)=>a.app_rank-b.app_rank),'Top free non-game apps in the US, in Google Play chart order.'],
+ ['3 · Expanded',all.filter(x=>x.app_rank||x.extension).sort((a,b)=>(a.app_rank||200+a.extension)-(b.app_rank||200+b.extension)),'US top 200 plus 300 category candidates. Positions 201–500 are not verified national ranks.'],
+ ['4 · Free games',all.filter(x=>x.game_rank).sort((a,b)=>a.game_rank-b.game_rank),'Top free US games, in Google Play chart order.']];
+let view=0,page=0,rows=[],onlyApproved=false,controls=null;const size=50;
+$('date').textContent='US first  /  '+data.captured.slice(0,10)+' UTC';
+$('intro').textContent=fmt(all.length)+' unique packages  ·  '+all.filter(x=>x.checked).length+' scanned  ·  '+all.filter(x=>x.approved).length+' approved for Play Lab';
+function el(tag,text,parent,cls=''){const a=document.createElement(tag);a.textContent=text;a.className=cls;parent.append(a);return a}
+function link(cell,text,url){const a=el('a',text,cell);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+for(const cat of [...new Set(all.map(r=>r.category))].sort())$('group').add(new Option(cat,cat));
+for(const cc of [...new Set(all.flatMap(r=>r.market.split(' · ')))].sort())$('market').add(new Option(cc,cc));
+views.forEach(([label,items],i)=>{const b=el('button',label,$('tabs'));el('span',fmt(items.length),b);b.onclick=()=>{view=i;reset()}});
+function reset(){for(const key of ['search','group','market','status'])$(key).value='';filter()}
+function filter(){
+ page=0;const terms=$('search').value.trim().toLowerCase().split(/\s+/);
+ rows=views[view][1].filter(r=>(!$('group').value||$('group').value===r.category)&&(!$('market').value||r.market.split(' · ').includes($('market').value))&&(!$('status').value||r.scan===$('status').value)&&terms.every(t=>[r.title,r.publisher,r.id,r.category].join(' ').toLowerCase().includes(t)));render()
+}
+function render(){
+ if(onlyApproved)rows=rows.filter(r=>r.approved);
+ page=Math.min(page,Math.max(0,Math.ceil(rows.length/size)-1));
+ const body=document.querySelector('tbody');body.replaceChildren();document.querySelector('.scroller').scrollTop=0;
+ [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===view));$('notice').textContent=views[view][2];
+ for(const r of rows.slice(page*size,(page+1)*size)){
+ const tr=el('tr','',body),name=el('td','',tr);link(name,r.title+' ↗',r.play);el('small',r.publisher+(r.price==='Paid'?' · Paid app':''),name);el('small',r.id,name,'pkg');
+ const group=el('td',r.category,tr);el('small',r.market,group);
+ const rank=el('td',r.app_rank?'US apps #'+r.app_rank:r.game_rank?'US games #'+r.game_rank:r.extension?'Category pick':'—',tr);
+ if(r.chart_category)el('small',r.chart_category+' #'+r.category_rank,rank);
+ const scan=el('td','',tr);const parent=r.evidence?link(scan,'',r.evidence):scan;
+ el('b',r.scan,parent,'tag '+(r.scan==='Markers found'?'hit':r.scan==='No DEX markers'?'neg':''));
+ el('small',r.approved?'Approved'+(r.version?' · vCode '+r.version:''):'Review only',scan);
+ const c=el('td','',tr),copy=el('button','Copy ID',c,'copy');
+ if(controls)controls(r,c,copy);
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(r.id);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy ID',1300)}catch{window.prompt('Copy package ID',r.id)}};
+ }
+ $('empty').hidden=!!rows.length;$('results').textContent=fmt(rows.length)+' packages';$('prev').disabled=page===0;$('next').disabled=(page+1)*size>=rows.length;
+ $('page').textContent=rows.length?(page*size+1)+'–'+Math.min(rows.length,(page+1)*size):'0';$('export').disabled=!rows.length;
+}
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};$('reset').onclick=reset;
+for(const key of ['search','group','market','status'])$(key).oninput=filter;
+$('export').onclick=()=>{
+ const keys=Object.keys(rows[0]);
+ const enc=v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+ const csv=[keys.join(','),...rows.map(r=>keys.map(k=>enc(r[k])).join(','))].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='play-lab-'+rows.length+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};filter();
+/*CONTROLS*/
+</script></body></html>

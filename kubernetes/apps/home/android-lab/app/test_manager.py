@@ -1,0 +1,89 @@
+import unittest, tempfile, subprocess
+from pathlib import Path
+from unittest.mock import patch
+import manager
+
+class TestQueue(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name)/'apps.json').write_text('[{"id":"org.wikipedia","title":"Test","publisher":"Test"}]')
+        config=patch.multiple(manager,state=Path(tmp.name),lab=Path(tmp.name))
+        config.start()
+        self.addCleanup(config.stop)
+        self.db=manager.connect()
+        self.addCleanup(self.db.close)
+
+    def test_approval(self):
+        with self.assertRaises(SystemExit):
+            manager.enqueue(self.db,'org.unapproved')
+
+    def test_dashboard(self):
+        import json
+        folder=manager.state/'catalogue'
+        folder.mkdir()
+        (folder/'index.html').touch()
+        pkg='org.example.test'
+        entry=dict(id=pkg,title='Test',publisher='Demo',price='Free')
+        (folder/'master.json').write_text(json.dumps({'apps':[entry,dict(entry,id='org.paid',price='Paid')]}))
+        def run(action,id=pkg):
+            return manager.dashboard(self.db,action,id)
+        for action,id in [('approve','org.fake'),('approve','org.paid'),('install',pkg),('revoke','org.wikipedia')]:
+            with self.assertRaises(SystemExit):
+                run(action,id)
+        run('approve')
+        self.assertIn(pkg,run('state')['approved'])
+        self.assertEqual(run('state')['jobs'],[])
+        run('install')
+        for action in ['install','revoke']:
+            with self.assertRaises(SystemExit):
+                run(action)
+        run('cancel')
+        self.assertFalse(manager.process(self.db))
+        run('revoke')
+        self.assertNotIn(pkg,run('state')['approved'])
+        self.assertEqual(run('state')['jobs'][0][2],'cancelled')
+
+    def test_no_retry(self):
+        manager.enqueue(self.db,'org.wikipedia')
+        with self.assertRaises(SystemExit):
+            manager.enqueue(self.db,'org.wikipedia')
+        with patch('operations.storage',return_value=(3**22,3**22)),patch('subprocess.run',side_effect=subprocess.TimeoutExpired('install',240)) as run:
+            self.assertTrue(manager.process(self.db))
+            self.assertFalse(manager.process(self.db))
+            run.assert_called_once()
+        self.assertEqual(self.db.execute('SELECT status FROM jobs').fetchone(),('review',))
+
+    def test_batch(self):
+        import json, operations
+        folder=manager.state/'catalogue'
+        folder.mkdir()
+        ids=['org.example.one','org.example.two']
+        entries=[dict(id=i,title=i,publisher='Demo',price='Free') for i in ids]
+        (folder/'master.json').write_text(json.dumps({'apps':entries}))
+        def command(action,pkg=','.join(ids)):
+            manager.dashboard(self.db,action,pkg)
+        with self.assertRaises(SystemExit):
+            command('approve',ids[0]+',org.example.unknown')
+        self.assertEqual(self.db.execute('SELECT count(*) FROM approvals').fetchone()[0],0)
+        command('approve')
+        command('install')
+        command('pause','-')
+        self.assertFalse(manager.process(self.db))
+        command('resume','-')
+        with patch('operations.storage',return_value=(100,2**35)):
+            self.assertFalse(manager.process(self.db))
+        self.assertIn('storage',operations.setting(self.db,'pause'))
+        command('resume','-')
+        with patch('operations.storage',return_value=(2**32,2**34)),patch('subprocess.run') as installer:
+            self.assertTrue(manager.process(self.db))
+            installer.assert_called_once()
+        self.assertEqual(self.db.execute('SELECT status FROM jobs WHERE id=1').fetchone()[0],'awaiting scan')
+        manager.reconcile(self.db,{'apps':[]})
+        self.assertEqual(self.db.execute('SELECT status FROM jobs WHERE id=1').fetchone()[0],'review')
+        self.assertFalse(manager.process(self.db))
+        with self.db:
+            self.db.execute("UPDATE jobs SET status='running' WHERE id=2")
+        operations.recover(self.db)
+        self.assertIn('Interrupted',operations.setting(self.db,'pause'))
+        self.assertEqual(self.db.execute("SELECT count(*) FROM jobs WHERE status='review'").fetchone()[0],2)

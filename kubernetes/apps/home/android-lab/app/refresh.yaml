@@ -1,0 +1,76 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: playlab-market, namespace: home}
+spec:
+  schedule: "21 4 * * 1"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels: {app: playlab-market}
+        spec:
+          nodeSelector: {kubernetes.io/hostname: stanton-03}
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: stage
+              image: docker.io/library/node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+              command: [bash, -ec]
+              args:
+                - |
+                  cd /tmp
+                  cp /src/* .
+                  npm ci --ignore-scripts --no-audit --no-fund
+                  node stage.mjs
+              env: [{name: HOME, value: /tmp}]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {cpu: "1", memory: 768Mi}
+              volumeMounts:
+                - {name: scripts, mountPath: /src, readOnly: true}
+                - {name: scratch, mountPath: /tmp}
+                - {name: state, mountPath: /candidates, subPath: market/candidates}
+                - {name: state, mountPath: /watch, subPath: market/watch, readOnly: true}
+          volumes:
+            - name: scripts
+              configMap: {name: playlab-refresh}
+            - name: scratch
+              emptyDir: {sizeLimit: 512Mi}
+            - name: state
+              persistentVolumeClaim: {claimName: android-lab}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: playlab-market, namespace: home}
+spec:
+  podSelector:
+    matchLabels: {app: playlab-market}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8]
+      ports: [{port: 443, protocol: TCP}]

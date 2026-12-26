@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: android-lab
+  namespace: home
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests: {storage: 32Gi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: android-lab, namespace: home}
+spec:
+  podSelector:
+    matchLabels: {app: android-lab}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: network}
+          podSelector:
+            matchLabels: {gateway.envoyproxy.io/owning-gateway-name: internal}
+      ports: [{port: 8090, protocol: TCP}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: observability}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus}
+      ports: [{port: 8091, protocol: TCP}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8]
+      ports: [{port: 443, protocol: TCP}, {port: 80, protocol: TCP}, {port: 5228, protocol: TCP}, {port: 5229, protocol: TCP}, {port: 5230, protocol: TCP}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: android-lab, namespace: home}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels: {app: android-lab}
+  template:
+    metadata:
+      labels: {app: android-lab}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: {kubernetes.io/hostname: stanton-03}
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: desktop-libs
+          image: docker.io/library/node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+          command: [bash, /lab/desktop-deps.sh]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "2", memory: 768Mi}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: scripts, mountPath: /lab, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: android
+          ports: [{name: metrics, containerPort: 8091}]
+          image: docker.io/library/node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
+          command: [bash, /lab/boot.sh]
+          env:
+            - {name: HOME, value: /state}
+            - {name: ANDROID_HOME, value: /state/sdk}
+            - {name: LAB_HOST, value: "playlab.${SECRET_DOMAIN}"}
+            - {name: ANDROID_EMULATOR_USE_SYSTEM_LIBS, value: "1"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: "2", memory: 4Gi, devic.es/kvm: "1"}
+            limits: {cpu: "6", memory: 6Gi, devic.es/kvm: "1"}
+          readinessProbe:
+            exec:
+              command: [bash, -c, 'test "$(/state/sdk/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 && curl -fsS http://127.0.0.1:8080/health']
+            periodSeconds: 15
+            timeoutSeconds: 6
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: scripts, mountPath: /lab, readOnly: true}
+            - {name: market, mountPath: /market, readOnly: true}
+            - {name: scanner, mountPath: /scanner, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+            - {name: state, mountPath: /usr/bin/xkbcomp, subPath: native-v1/usr/bin/xkbcomp, readOnly: true}
+            - {name: state, mountPath: /usr/share/X11/xkb, subPath: native-v1/usr/share/X11/xkb, readOnly: true}
+      volumes:
+        - name: market
+          configMap: {name: play-market}
+        - name: state
+          persistentVolumeClaim: {claimName: android-lab}
+        - name: scripts
+          configMap: {name: android-lab}
+        - name: scanner
+          configMap: {name: apk-integrity-scripts}
+        - name: tmp
+          emptyDir: {sizeLimit: 2Gi}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 512Mi}

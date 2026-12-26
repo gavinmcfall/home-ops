@@ -1,0 +1,59 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  namespace: home
+  name: "android-lab-volsync"
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: "android-lab-volsync-secret"
+    template:
+      data:
+        KOPIA_FS_PATH: /repository
+        KOPIA_PASSWORD: "{{ .KOPIA_PASSWORD }}"
+        KOPIA_REPOSITORY: filesystem:///repository
+  dataFrom:
+    - extract:
+        key: kopia
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/volsync.backube/replicationsource_v1alpha1.json
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  namespace: home
+  name: android-lab
+spec:
+  sourcePVC: android-lab
+  trigger:
+    schedule: "43 */6 * * *"
+  kopia:
+    accessModes:
+      - ReadWriteOnce
+    cacheAccessModes:
+      - ReadWriteOnce
+    cacheCapacity: 8Gi
+    cacheStorageClassName: openebs-hostpath
+    compression: zstd-fastest
+    copyMethod: Snapshot
+    moverSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+    parallelism: 2
+    repository: android-lab-volsync-secret
+    # Every key must be set explicitly. Kopia inherits its own global defaults
+    # (monthly 24, yearly 3, weekly 4, latest 10) for any key omitted here, so a
+    # partial block silently retains ~3 years rather than the week it appears to.
+    retain:
+      hourly: 4
+      daily: 7
+      weekly: 4
+      monthly: 3
+      yearly: 0
+      latest: 4
+    storageClassName: ceph-block
+    volumeSnapshotClassName: csi-ceph-block

@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generatorOptions:
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+resources:
+  - backup.yaml
+  - kvm.yaml
+  - android.yaml
+  - gateway.yaml
+  - monitoring.yaml
+  - refresh.yaml
+configMapGenerator:
+  - name: playlab-refresh
+    namespace: home
+    files:
+      - refresh/stage.mjs
+      - refresh/package.json
+      - refresh/package-lock.json
+  - name: android-lab
+    namespace: home
+    files:
+      - boot.sh
+      - desktop-deps.sh
+      - native.mjs
+      - lab.html
+      - close-menu.py
+      - fit-window.py
+      - collect.mjs
+      - catalogue.mjs
+      - split_info.py
+      - play.py
+      - manager.py
+      - operations.py
+      - access.mjs
+  - name: play-market
+    namespace: home
+    files:
+      - catalogue/build.py
+      - catalogue/verify.py
+      - catalogue/template.html
+      - catalogue/controls.js
