@@ -19,8 +19,8 @@ def storage(path):
     line=subprocess.check_output(['adb','shell','df','-k','/data'],text=True,timeout=10).splitlines()[-1]
     return int(line.split()[3])*1024,shutil.disk_usage(path).free
 
-def capacity(db,path):
-    android,ceph=storage(path)
+def capacity(db,available):
+    android,ceph=available
     put(db,'guest',android)
     put(db,'ceph',ceph)
     if min(android,ceph)<2*1024**3:

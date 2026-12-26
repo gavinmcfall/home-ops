@@ -9,6 +9,11 @@ if(location.protocol==='https:'){
  const archive=el('button','History',bar),out=el('button','Sign out',bar);
  const health=el('small','',$('lab'));
  const market=el('button','Market review',bar);
+ const inbox=el('select','',bar);
+ inbox.setAttribute('aria-label','Review status');
+ for(const text of ['All review states','Needs approval','Awaiting install','Needs attention','Stale evidence','Paid or unverified'])inbox.add(new Option(text,text));
+ inbox.oninput=filter;
+ const report=el('button','Coverage CSV',bar);
  const info=el('dialog','',$('lab'));
  const heading=el('h2','',info),contents=el('div','',info);
  el('button','Close',info).onclick=()=>info.close();
@@ -94,7 +99,13 @@ if(location.protocol==='https:'){
     for(const id of ids)el('small',id,contents);
    }
    el('p','US store versions · Up to 30 approved packages',contents);
-   for(const [id,v] of Object.entries(s.market.versions))el('small',id+' · '+(v.version||'Unavailable'),contents);
+   for(const [id,v] of Object.entries(s.market.versions)){
+    const item=s.inventory.apps.find(a=>a.id===id);
+    const version=v.version&&v.version!=='VARY'?v.version:'Device dependent or unavailable';
+    el('p',byId.get(id)?.title||id,contents);
+    el('small','Installed '+(item?.version_name||'unknown')+' · Store '+version,contents);
+    if(item?.version_name&&version===v.version&&version!==item.version_name)el('small','Different versions. Review the listing on this device.',contents);
+   }
   };
   pause.textContent=s.pause?'Resume queue':'Pause queue';
   pause.onclick=async()=>{
@@ -104,6 +115,29 @@ if(location.protocol==='https:'){
   health.textContent=[s.pause,Date.now()/1000-s.last_ok>1800?'Inventory overdue':'','Android '+gib(s.guest)+' free','Ceph '+gib(s.ceph)+' free',all.filter(x=>x.scan==='Incomplete').length+' incomplete',all.filter(x=>!x.checked).length+' unscanned'].filter(Boolean).join(' · ');
   const approved=new Set(s.approved),base=new Set(s.baseline);
   const installed=new Map(s.inventory.apps.map(a=>[a.id,a.status]));
+  const inventory=new Map(s.inventory.apps.map(a=>[a.id,a]));
+  const recent=new Map([...s.jobs].reverse().map(j=>[j[1],j[2]]));
+  function reason(r){
+   const item=inventory.get(r.id);
+   if(item?.scan==='failed'||item?.status==='verify_installer'||r.scan==='Incomplete'||['review','incomplete'].includes(recent.get(r.id)))return 'Needs attention';
+   if(r.checked&&(!item?.version_code||String(item.version_code)!==String(r.version)))return 'Stale evidence';
+   if(r.checked)return 'Scanned';
+   if(r.price!=='Free')return 'Paid or unverified';
+   return r.approved?'Awaiting install':'Needs approval';
+  }
+  labFilter=r=>inbox.selectedIndex===0||reason(r)===inbox.value;
+  report.onclick=()=>{
+   const totals=new Map();
+   for(const r of all){
+    const key=[r.priority?'Shortlist':r.phase,reason(r),r.scan].join(',');
+    totals.set(key,(totals.get(key)||0)+1);
+   }
+   const lines=['first_group,review_state,evidence,count,snapshot,inventory_utc'];
+   for(const [key,n] of totals)lines.push([key,n,data.captured,s.inventory.checked_at].join(','));
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));
+   a.download='playlab-coverage.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
   const active=new Map(s.jobs.filter(j=>['queued','running','awaiting scan'].includes(j[2])).map(j=>[j[1],j[2]]));
   for(const r of all)r.approved=approved.has(r.id);
   selection();
@@ -147,6 +181,11 @@ if(location.protocol==='https:'){
    }else if(r.price==='Free')add('approve','Approve');
    else el('b',r.price==='Paid'?'Paid app':'Check listing',c,'tag');
    c.append(copy);
+   const item=inventory.get(r.id);
+   if(['review','incomplete'].includes(recent.get(r.id)))el('small','Review the last job in Install queue.',c);
+   if(item?.scan==='failed')el('small','Latest scan failed. Check earlier evidence.',c);
+   if(item?.version_code&&r.version&&String(item.version_code)!==String(r.version))el('small','Evidence is for an older install.',c);
+   if(item?.version_name)el('small','Installed '+item.version_name,c);
    if(r.checked){
     el('button','Versions',c,'copy').onclick=async()=>{
      try{
@@ -196,7 +235,7 @@ if(location.protocol==='https:'){
   filter();
  }
  $('approvedOnly').onclick=()=>toggle(!onlyApproved);
- $('reset').onclick=()=>{toggle(false);reset()};
+ $('reset').onclick=()=>{inbox.selectedIndex=0;toggle(false);reset()};
  update();
  setInterval(()=>{if(!document.hidden&&!$('confirmLab').open)update()},10000);
 }

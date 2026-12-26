@@ -11,12 +11,27 @@ class TestQueue(unittest.TestCase):
         config=patch.multiple(manager,state=Path(tmp.name),lab=Path(tmp.name))
         config.start()
         self.addCleanup(config.stop)
-        self.db=manager.connect()
+        self.db=manager.connect(worker=True)
         self.addCleanup(self.db.close)
 
     def test_approval(self):
         with self.assertRaises(SystemExit):
             manager.enqueue(self.db,'org.unapproved')
+
+    def test_reader_and_cancellation_during_probe(self):
+        other=manager.connect()
+        self.addCleanup(other.close)
+        other.execute('PRAGMA busy_timeout=100')
+        manager.enqueue(self.db,'org.wikipedia')
+        with self.db:
+            self.db.execute("UPDATE jobs SET updated=CURRENT_TIMESTAMP")
+            self.assertEqual(other.execute('SELECT status FROM jobs').fetchone()[0],'queued')
+        def storage(path):
+            manager.dashboard(other,'cancel','org.wikipedia')
+            return (2**33,2**34)
+        with patch('operations.storage',storage),patch('subprocess.run') as installer:
+            self.assertFalse(manager.process(self.db))
+            installer.assert_not_called()
 
     def test_dashboard(self):
         import json
