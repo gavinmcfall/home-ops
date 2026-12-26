@@ -114,11 +114,18 @@ if(location.protocol==='https:'){
   const gib=n=>(n/1073741824).toFixed(1)+' GiB';
   health.textContent=[s.pause,Date.now()/1000-s.last_ok>1800?'Inventory overdue':'','Android '+gib(s.guest)+' free','Ceph '+gib(s.ceph)+' free',all.filter(x=>x.scan==='Incomplete').length+' incomplete',all.filter(x=>!x.checked).length+' unscanned'].filter(Boolean).join(' · ');
   const approved=new Set(s.approved),base=new Set(s.baseline);
+  const run=s.campaign;
+  if(run){
+   const done=run.total-(run.counts.Pending||0)-(run.counts.Active||0);
+   const label=s.pause?'Paused':run.retry>Date.now()/1000?'Play lookup retry at '+new Date(run.retry*1000).toLocaleTimeString():run.mode;
+   health.textContent='Catalogue · '+label+' · '+done+' of '+run.total+' processed · '+(run.counts.Archived||0)+' archived · '+Object.keys(run.review).length+' deferred'+(run.current?' · '+run.current[0]:'')+' · '+health.textContent;
+  }
   const installed=new Map(s.inventory.apps.map(a=>[a.id,a.status]));
   const inventory=new Map(s.inventory.apps.map(a=>[a.id,a]));
   const recent=new Map([...s.jobs].reverse().map(j=>[j[1],j[2]]));
   const archived=r=>installed.get(r.id)==='missing'&&s.archived?.[r.id]?.code===String(r.version);
   function reason(r){
+   if(run?.review[r.id])return 'Needs attention';
    const item=inventory.get(r.id);
    if(item?.scan==='failed'||item?.status==='verify_installer'||r.scan==='Incomplete'||['review','incomplete'].includes(recent.get(r.id)))return 'Needs attention';
    if(r.checked&&archived(r))return 'Archived';
@@ -185,6 +192,7 @@ if(location.protocol==='https:'){
    else el('b',r.price==='Paid'?'Paid app':'Check listing',c,'tag');
    c.append(copy);
    const item=inventory.get(r.id);
+   if(run?.review[r.id])el('small',run.review[r.id],c);
    if(['review','incomplete'].includes(recent.get(r.id)))el('small','Review the last job in Install queue.',c);
    if(item?.scan==='failed')el('small','Latest scan failed. Check earlier evidence.',c);
    if(item?.version_code&&r.version&&String(item.version_code)!==String(r.version))el('small','Evidence is for an older install.',c);

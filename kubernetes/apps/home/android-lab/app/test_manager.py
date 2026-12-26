@@ -139,3 +139,60 @@ class TestQueue(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'corrupt'):
                 evidence.snapshot(db,path)
             self.assertEqual(path.read_bytes(),before)
+
+    def test_fixed_run(self):
+        import json,campaign,operations
+        entries=[dict(id='org.demo.'+suffix,title=suffix,publisher='Demo',price='Free',phase=1,approved=False,checked='')
+                 for suffix in ['one','two','three','four','five','six','paid','known']]
+        entries[-2]['price']='Paid'
+        (manager.state/'catalogue').mkdir()
+        (manager.state/'catalogue/master.json').write_text(json.dumps({'apps':entries}))
+        db=self.db
+        campaign.begin(db,entries,['org.demo.known'])
+        with self.assertRaises(ValueError):
+            campaign.begin(db,entries,[])
+        with patch('campaign.lookup',return_value=('Publisher link unconfirmed','')):
+            self.assertFalse(manager.process(db))
+        self.assertEqual(manager.approved(db)[0]['id'],'org.wikipedia')
+        manager.dashboard(db,'pause','-')
+        with patch('campaign.lookup') as lookup:
+            self.assertFalse(manager.process(db))
+            lookup.assert_not_called()
+        manager.dashboard(db,'resume','-')
+        with patch('campaign.lookup',return_value=('Verified','https://example.org/')),patch('operations.storage',return_value=(2**35,2**35)),patch('manager.subprocess.run',side_effect=subprocess.CalledProcessError(10,'install')):
+            for _ in range(5):
+                self.assertTrue(manager.process(db))
+                self.assertFalse(operations.setting(db,'pause'))
+            self.assertFalse(manager.process(db))
+        result=campaign.summary(db)
+        self.assertEqual(result['mode'],'Finished')
+        self.assertEqual(result['counts'],{'Publisher link unconfirmed':1,'Paid or unverified':1,'Unavailable on device':5})
+        self.assertEqual(db.execute('SELECT count(*) FROM jobs').fetchone(),(5,))
+
+    def test_publisher(self):
+        import publisher,json
+        app=dict(id='org.example.app',title='Demo',publisher='Example')
+        url='https://play.google.com/store/apps/details?id='+app['id']
+        site='https://example.org/'
+        data=dict(url=url,name='Demo',author=dict(name='Example',url=site),offers=[dict(price='0')])
+        def lookup(location,listing=False):
+            body='<script type="application/ld+json">'+json.dumps(data)+'</script>' if listing else '<a href="'+url+'">'
+            return 200,body,location
+        with patch('publisher.fetch',side_effect=lookup):
+            self.assertEqual(publisher.verify(app),('Verified',site))
+            data['offers'][0]['price']='1'
+            self.assertEqual(publisher.verify(app)[0],'Price unconfirmed')
+            data['author']['name']='Someone else'
+            self.assertEqual(publisher.verify(app)[0],'Listing changed')
+        with self.assertRaises(ValueError):
+            publisher.fetch('https://127.0.0.1/')
+
+    def test_prompt_stops_automatic_run(self):
+        import play
+        app=dict(title='Demo',publisher='Example')
+        def screen(text):
+            return '<hierarchy><node package="com.android.vending" text="'+text+'"/></hierarchy>'
+        self.assertEqual(play.classify_screen(screen("This item isn't available in your country."),app),10)
+        self.assertEqual(play.classify_screen(screen('Demo'),app),11)
+        with self.assertRaises(RuntimeError):
+            play.classify_screen(screen('Sign in'),app)

@@ -31,6 +31,8 @@ configMapGenerator:
       - split_info.py
       - play.py
       - manager.py
+      - campaign.py
+      - publisher.py
       - apk-tools.sh
       - evidence.py
       - operations.py

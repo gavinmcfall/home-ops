@@ -3,6 +3,7 @@ import gzip, json, os, secrets, shutil, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 import operations as ops
 import evidence
+import campaign
 
 state = Path('/state')
 lab = Path('/lab')
@@ -84,6 +85,7 @@ def dashboard(db,action,pkg,actor='operator'):
         inventory=state/'discovery.json'
         review=state/'catalogue/review.json'
         return dict(approved=[a['id'] for a in approved(db)],
+                    campaign=campaign.summary(db),
                     archived=evidence.archived(state),
                     market=json.loads(review.read_text()) if review.exists() else {},
                     baseline=[a['id'] for a in json.loads(seed('apps.json').read_text())],
@@ -96,6 +98,8 @@ def dashboard(db,action,pkg,actor='operator'):
         if action in ('pause','resume'):
             ops.put(db,'pause','Paused by operator' if action=='pause' else '')
         elif action=='cancel':
+            for job, in db.execute("SELECT id FROM jobs WHERE package=? AND status='queued'",(pkg,)).fetchall():
+                campaign.mark(db,job,'Cancelled')
             if not db.execute("UPDATE jobs SET status='cancelled',updated=CURRENT_TIMESTAMP WHERE status='queued' AND package=?",(pkg,)).rowcount:
                 sys.exit('Queue changed. Refresh and try again.')
         elif action=='revoke':
@@ -141,6 +145,7 @@ def enqueue(db, package):
 def process(db):
     if ops.setting(db,'pause'):
         return False
+    campaign.advance(db,state,queue)
     row = db.execute("SELECT id,package FROM jobs WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
     if not row:
         return False
@@ -154,9 +159,10 @@ def process(db):
         if not db.execute("UPDATE jobs SET status='running',updated=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",row[:1]).rowcount:
             return False
     try:
-        result=subprocess.run(['python3','/lab/play.py','install',row[1]],timeout=240,check=True,stdout=subprocess.PIPE,text=True)
+        result=subprocess.run(['python3','/lab/play.py','install',row[1]],timeout=600,check=True,stdout=subprocess.PIPE,text=True)
         status = 'awaiting scan'
-    except subprocess.SubprocessError:
+    except subprocess.SubprocessError as exc:
+        skip={10:'Unavailable on device',11:'Listing needs review'}.get(getattr(exc,'returncode',None))
         status = 'review'
     with db:
         db.execute("UPDATE jobs SET status=?,updated=CURRENT_TIMESTAMP WHERE id=?",(status,row[0]))
@@ -164,12 +170,15 @@ def process(db):
         if status=='awaiting scan' and result.stdout.strip()==row[1]+' installed from Google Play':
             ops.put(db,'fresh_job',row[0])
         if status=='review':
-            ops.put(db,'pause','Play needs review. Check the listing before resuming.')
+            automated=campaign.mark(db,row[0],skip or 'Check Play prompt')
+            if not (automated and skip):
+                ops.put(db,'pause','Play needs review. Check the listing before resuming.')
     return True
 
 def reconcile(db,inventory):
     items={a['id']:a for a in inventory['apps']}
     fresh=[]
+    partial=[]
     with db:
         for job,pkg in db.execute("SELECT id,package FROM jobs WHERE status='awaiting scan'").fetchall():
             item=items.get(pkg,{})
@@ -181,16 +190,39 @@ def reconcile(db,inventory):
                     status='incomplete' if report['classification']=='incomplete' or report.get('coverage',{}).get('incomplete_parts') else 'scanned'
             db.execute("UPDATE jobs SET status=?,updated=CURRENT_TIMESTAMP WHERE id=?",(status,job))
             ops.audit(db,status,pkg)
-            if status!='scanned':
+            if status!='scanned' and campaign.mark(db,job,'Incomplete scan' if status=='incomplete' else 'Scan failed'):
+                ops.audit(db,'Held for scan review',pkg)
+                if status=='incomplete':
+                    partial.append((job,pkg))
+            elif status!='scanned':
                 ops.put(db,'pause','Check incomplete or missing evidence before resuming.')
             elif ops.setting(db,'fresh_job')==str(job):
                 fresh.append((job,pkg))
+            else:
+                campaign.mark(db,job,'Already installed')
+    for job,pkg in partial:
+        try:
+            evidence.retire(db,[(job,pkg)],execute=False,fresh=True)
+        except Exception as err:
+            print('Partial evidence needs review',pkg,type(err).__name__)
+            with db:
+                ops.audit(db,'Partial evidence needs review',pkg)
+                ops.put(db,'pause','Check partial archive for '+pkg+' before resuming.')
     for job,pkg in fresh:
         try:
             evidence.retire(db,[(job,pkg)],execute=True,fresh=True)
+            with db:
+                campaign.mark(db,job,'Archived')
+        except ValueError as err:
+            with db:
+                held=campaign.mark(db,job,'Archive review')
+                ops.audit(db,'archive review',pkg)
+                if not held or str(err) not in ('app may have been used','updated since install','size out of bounds','signature verification failed','signing certificate unavailable'):
+                    ops.put(db,'pause','Check archive and install status for '+pkg+' before resuming.')
         except Exception as err:
             print('Archive needs review',pkg,type(err).__name__)
             with db:
+                campaign.mark(db,job,'Archive review')
                 ops.audit(db,'archive review',pkg)
                 ops.put(db,'pause','Check archive and install status for '+pkg+' before resuming.')
 
@@ -244,6 +276,10 @@ if __name__=='__main__':
         path.write_text(code)
         path.replace(path.parent/'login')
         print(code)
+    elif args==['start-catalogue']:
+        db=connect()
+        campaign.begin(db,json.loads((state/'catalogue/master.json').read_text())['apps'],[a['id'] for a in approved(db)])
+        print(campaign.summary(db)['counts'])
     elif args==['worker']:
         run(connect(worker=True))
     elif args==['status']:
