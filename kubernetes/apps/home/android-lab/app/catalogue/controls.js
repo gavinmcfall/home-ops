@@ -11,7 +11,7 @@ if(location.protocol==='https:'){
  const market=el('button','Market review',bar);
  const inbox=el('select','',bar);
  inbox.setAttribute('aria-label','Review status');
- for(const text of ['All review states','Needs approval','Awaiting install','Needs attention','Stale evidence','Paid or unverified'])inbox.add(new Option(text,text));
+ for(const text of ['All review states','Needs approval','Awaiting install','Needs attention','Archived','Stale evidence','Paid or unverified'])inbox.add(new Option(text,text));
  inbox.oninput=filter;
  const report=el('button','Coverage CSV',bar);
  const info=el('dialog','',$('lab'));
@@ -44,7 +44,7 @@ if(location.protocol==='https:'){
  selection();
  const messages={
   approve:['Approve','Allow scans of this package and future versions. This does not install the app.'],
-  install:['Queue install','Google Play will associate this install with the signed-in test account. The worker checks the title and publisher, then scans the installed version. Leave the emulator idle during installation.'],
+  install:['Queue install','Google Play will associate this install with the signed-in test account. Eligible new installs are removed after scan and backup verification. Leave the emulator idle during installation.'],
   revoke:['Revoke approval','Stop future scans. This keeps the installed app and previous evidence.'],
   cancel:['Cancel request','Remove this waiting request from the queue. Approval stays in place.']
  };
@@ -117,9 +117,11 @@ if(location.protocol==='https:'){
   const installed=new Map(s.inventory.apps.map(a=>[a.id,a.status]));
   const inventory=new Map(s.inventory.apps.map(a=>[a.id,a]));
   const recent=new Map([...s.jobs].reverse().map(j=>[j[1],j[2]]));
+  const archived=r=>installed.get(r.id)==='missing'&&s.archived?.[r.id]?.code===String(r.version);
   function reason(r){
    const item=inventory.get(r.id);
    if(item?.scan==='failed'||item?.status==='verify_installer'||r.scan==='Incomplete'||['review','incomplete'].includes(recent.get(r.id)))return 'Needs attention';
+   if(r.checked&&archived(r))return 'Archived';
    if(r.checked&&(!item?.version_code||String(item.version_code)!==String(r.version)))return 'Stale evidence';
    if(r.checked)return 'Scanned';
    if(r.price!=='Free')return 'Paid or unverified';
@@ -156,7 +158,7 @@ if(location.protocol==='https:'){
   }
   controls=(r,c,copy)=>{
    c.className='labcell';
-   if(!active.has(r.id)&&r.price==='Free'&&!['ready','verify_installer'].includes(installed.get(r.id))){
+   if(!active.has(r.id)&&!archived(r)&&r.price==='Free'&&!['ready','verify_installer'].includes(installed.get(r.id))){
     const box=el('input','',c);
     box.type='checkbox';box.checked=selected.has(r.id);box.setAttribute('aria-label','Select '+r.title);
     box.onchange=()=>{
@@ -174,6 +176,7 @@ if(location.protocol==='https:'){
    else if(state)el('b',state==='running'?'Installing…':'Awaiting scan',c,'tag');
    else if(r.approved){
     if(device==='ready')el('b','Installed',c,'tag neg');
+    else if(archived(r))el('b','Archived '+s.archived[r.id].version,c,'tag neg');
     else if(device==='verify_installer'||device==='review')el('b','Check device',c,'tag');
     else if(r.price==='Free')add('install','Install');
     else el('b','Check listing',c,'tag');

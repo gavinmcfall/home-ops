@@ -102,3 +102,40 @@ class TestQueue(unittest.TestCase):
         operations.recover(self.db)
         self.assertIn('Interrupted',operations.setting(self.db,'pause'))
         self.assertEqual(self.db.execute("SELECT count(*) FROM jobs WHERE status='review'").fetchone()[0],2)
+
+    def test_archive_gate(self):
+        import evidence, json, operations
+        pkg='org.example.test'
+        (manager.state/'reports').mkdir()
+        report=dict(package=pkg,version_code=1,classification='no_static_integrity_indicators',coverage={'incomplete_parts':[]})
+        (manager.state/'reports'/(pkg+'-1.json')).write_text(json.dumps(report))
+        inventory={'apps':[dict(id=pkg,scan='scanned',version_code=1)]}
+        with patch('evidence.retire',side_effect=ValueError('backup missing')) as retire:
+            for fresh in (False,True):
+                with self.db:
+                    self.db.execute("INSERT INTO jobs(package,status) VALUES (?,'awaiting scan')",(pkg,))
+                    if fresh:
+                        operations.put(self.db,'fresh_job',2)
+                manager.reconcile(self.db,inventory)
+                self.assertEqual(retire.call_count,int(fresh))
+        self.assertIn('archive',operations.setting(self.db,'pause'))
+        with self.assertRaisesRegex(ValueError,'protected'):
+            evidence.eligible(None,None,1,'org.wikipedia',set())
+        with self.assertRaisesRegex(ValueError,'used'):
+            self.db.execute("INSERT INTO approvals VALUES (?,'Example','Publisher')",(pkg,))
+            with patch('evidence.inspect',return_value={'unused':False}):
+                evidence.eligible(None,self.db,2,pkg,set())
+
+    def test_bad_archive_keeps_previous_copy(self):
+        import evidence, sqlite3
+        with patch('evidence.DATABASE',manager.state/'evidence.sqlite'):
+            db=evidence.connect()
+            self.addCleanup(db.close)
+            path=manager.state/'copy.sqlite'
+            evidence.snapshot(db,path)
+            before=path.read_bytes()
+            db.execute("INSERT INTO builds(key,package,code,version,report) VALUES ('bad','x','1','1','{}')")
+            db.commit()
+            with self.assertRaisesRegex(ValueError,'corrupt'):
+                evidence.snapshot(db,path)
+            self.assertEqual(path.read_bytes(),before)

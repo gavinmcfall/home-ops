@@ -31,6 +31,8 @@ configMapGenerator:
       - split_info.py
       - play.py
       - manager.py
+      - apk-tools.sh
+      - evidence.py
       - operations.py
       - access.mjs
   - name: play-market
