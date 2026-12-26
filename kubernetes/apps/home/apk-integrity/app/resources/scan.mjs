@@ -17,7 +17,17 @@ const RULES = {
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export function scan(apk) {
-  if (apk.length > MAX_APK) throw Error('APK exceeds size limit');
+  return inspect(apk,MAX_APK,MAX_TOTAL,20000);
+}
+
+// Only called by the lab for Play-installed APKs. The inbox retains its limits.
+export function scanInstalled(apk) {
+  return {...inspect(apk,384*MiB,384*MiB,50000),
+    limits_mib:{apk:384,all_dex:384,each_dex:64},size_bytes:apk.length};
+}
+
+function inspect(apk,maxApk,maxTotal,maxEntries) {
+  if (apk.length > maxApk) throw Error('APK exceeds size limit');
   let end = -1;
   for (let i = apk.length - 22; i >= Math.max(0, apk.length - 65557); i--) {
     if (apk.readUInt32LE(i) === 0x06054b50 && i + 22 + apk.readUInt16LE(i + 20) === apk.length) { end = i; break; }
@@ -26,7 +36,7 @@ export function scan(apk) {
   const count = apk.readUInt16LE(end + 10);
   const size = apk.readUInt32LE(end + 12);
   let cursor = apk.readUInt32LE(end + 16);
-  if (apk.readUInt16LE(end + 4) || apk.readUInt16LE(end + 6) || apk.readUInt16LE(end + 8) !== count || count > 20000 || cursor + size > end) throw Error('unsupported or invalid ZIP');
+  if (apk.readUInt16LE(end + 4) || apk.readUInt16LE(end + 6) || apk.readUInt16LE(end + 8) !== count || count > maxEntries || cursor + size > end) throw Error('unsupported or invalid ZIP');
   const boundary = cursor + size;
   const matches = [];
   const warnings = [];
@@ -44,7 +54,7 @@ export function scan(apk) {
     const name = apk.toString('utf8', cursor + 46, cursor + 46 + nameLen);
     cursor = next;
     if (!/^classes(?:[0-9]+)?\.dex$/.test(name)) continue;
-    if (flags & 1 || raw > MAX_DEX || total + raw > MAX_TOTAL || ![0, 8].includes(method)) {
+    if (flags & 1 || raw > MAX_DEX || total + raw > maxTotal || ![0, 8].includes(method)) {
       warnings.push('Skipped unsupported or oversized DEX: ' + name); continue;
     }
     if (offset + 30 > apk.length || apk.readUInt32LE(offset) !== 0x04034b50) throw Error('invalid local ZIP header');

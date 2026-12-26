@@ -32,6 +32,23 @@ with tempfile.TemporaryDirectory() as temp:
     assert subprocess.run(["node", str(scanner)], env=env).returncode == 1
 print("Smoke tests passed")
 
+# The larger installed-build profile must not change limits for the inbox.
+with tempfile.TemporaryDirectory() as temp:
+    sample=Path(temp)/"large.apk"
+    with zipfile.ZipFile(sample,"w",zipfile.ZIP_DEFLATED) as z:
+        for name in ("classes.dex","classes2.dex","classes3.dex"):
+            z.writestr(name,b"dex\n"+bytes(44*1024*1024))
+    script="""
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const {scan,scanInstalled}=await import(process.argv[1]);
+const apk=readFileSync(process.argv[2]);
+assert.equal(scan(apk).dex_count,2);
+assert.equal(scanInstalled(apk).dex_count,3);
+assert.equal(scanInstalled(apk).limits_mib.each_dex,64);
+"""
+    subprocess.run(["node","--input-type=module","-e",script,scanner.resolve().as_uri(),str(sample)],check=True)
+
 # Simulate a persistent outage ahead of a good source, across separate jobs.
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)

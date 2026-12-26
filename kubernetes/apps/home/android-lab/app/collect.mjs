@@ -58,7 +58,8 @@ export async function inventory(pkg,dir,scan,shell=adb,read=readApk) {
   const names=paths.map(p=>p.split('/').pop());
   try {
     const prior=JSON.parse(await fs.readFile(filename,'utf8'));
-    if(prior.revision===revision&&JSON.stringify(prior.parts.map(p=>p.file))===JSON.stringify(names))return false;
+    const retry=prior.parts.some(p=>!p.limits_mib&&p.warnings?.some(w=>w.startsWith('Skipped unsupported or oversized DEX:')));
+    if(!retry&&prior.revision===revision&&JSON.stringify(prior.parts.map(p=>p.file))===JSON.stringify(names))return false;
   }catch(e){if(e.code!=='ENOENT')throw e}
   const parts=[];
   for(const [i,path] of paths.entries()){
@@ -86,10 +87,11 @@ export async function inventory(pkg,dir,scan,shell=adb,read=readApk) {
   return true;
 }
 async function readApk(path){
-  return (await exec('adb',['exec-out','cat',path],{encoding:'buffer',timeout:90000,maxBuffer:256*1024*1024})).stdout;
+  return (await exec('adb',['exec-out','cat',path],{encoding:'buffer',timeout:120000,maxBuffer:384*1024*1024})).stdout;
 }
 export async function cycle(){
-  const {scan}=await import('/scanner/scan.mjs');
+  const {scanInstalled:scan}=await import('/scanner/scan.mjs');
+  if(typeof scan!=='function')throw Error('Waiting for updated installed APK scanner');
   const dir='/state/reports';
   await fs.mkdir(dir,{recursive:true});
   const apps=JSON.parse((await exec('python3',['/lab/manager.py','approved'])).stdout);
