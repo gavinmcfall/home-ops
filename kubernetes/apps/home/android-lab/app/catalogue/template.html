@@ -32,7 +32,7 @@ const views=[
  ['2 · US apps',all.filter(x=>x.app_rank).sort((a,b)=>a.app_rank-b.app_rank),'Top free non-game apps in the US, in Google Play chart order.'],
  ['3 · Expanded',all.filter(x=>x.app_rank||x.extension).sort((a,b)=>(a.app_rank||200+a.extension)-(b.app_rank||200+b.extension)),'US top 200 plus 300 category candidates. Positions 201–500 are not verified national ranks.'],
  ['4 · Free games',all.filter(x=>x.game_rank).sort((a,b)=>a.game_rank-b.game_rank),'Top free US games, in Google Play chart order.']];
-let view=0,page=0,rows=[],onlyApproved=false,controls=null;const size=50;
+let view=0,page=0,rows=[],onlyApproved=false,controls=null,labFilter=null;const size=50;
 $('date').textContent='US first  /  '+data.captured.slice(0,10)+' UTC';
 $('intro').textContent=fmt(all.length)+' unique packages  ·  '+all.filter(x=>x.checked).length+' scanned  ·  '+all.filter(x=>x.approved).length+' approved for Play Lab';
 function el(tag,text,parent,cls=''){const a=document.createElement(tag);a.textContent=text;a.className=cls;parent.append(a);return a}
@@ -46,6 +46,7 @@ function filter(){
  rows=views[view][1].filter(r=>(!$('group').value||$('group').value===r.category)&&(!$('market').value||r.market.split(' · ').includes($('market').value))&&(!$('status').value||r.scan===$('status').value)&&terms.every(t=>[r.title,r.publisher,r.id,r.category].join(' ').toLowerCase().includes(t)));render()
 }
 function render(){
+ if(labFilter)rows=rows.filter(labFilter);
  if(onlyApproved)rows=rows.filter(r=>r.approved);
  page=Math.min(page,Math.max(0,Math.ceil(rows.length/size)-1));
  const body=document.querySelector('tbody');body.replaceChildren();document.querySelector('.scroller').scrollTop=0;

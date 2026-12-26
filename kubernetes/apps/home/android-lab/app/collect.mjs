@@ -94,9 +94,21 @@ export async function cycle(){
   await fs.mkdir(dir,{recursive:true});
   const apps=JSON.parse((await exec('python3',['/lab/manager.py','approved'])).stdout);
   const devices=await discover(apps);
+  let prior={apps:[]};
+  try{prior=JSON.parse(await fs.readFile('/state/discovery.json','utf8'))}
+  catch(e){if(e.code!=='ENOENT')throw e}
+  const previous=new Map(prior.apps.map(a=>[a.id,a]));
   let failures=0;
   for(const item of devices){
     if(item.status!=='ready')continue;
+    const last=previous.get(item.id);
+    if(last?.version_code===item.version_code)item.version_name=last.version_name;
+    if(!item.version_name){
+      try{
+        const pkg=await adb('dumpsys','package',item.id);
+        item.version_name=pkg.match(/^\s*versionName=([^\r\n]{1,160})$/m)?.[1]?.trim();
+      }catch{ /* A display name is optional. Always collect evidence by version code. */ }
+    }
     try{item.scan=await inventory(item.id,dir,scan)?'scanned':'unchanged'}
     catch(e){item.scan='failed';failures++;console.error('Scan incomplete',item.id,e.code||e.message)}
   }

@@ -55,12 +55,17 @@ def publish():
         for path in [*work.glob('*.csv'),work/'master.json',work/'index.html']:
             path.replace(out/path.name)
 
-def connect():
-    db = sqlite3.connect(state/'queue.sqlite')
+def connect(worker=False):
+    db = sqlite3.connect(state/'queue.sqlite',timeout=10)
+    if worker:
+        db.execute('PRAGMA journal_mode=WAL').fetchone()
+    if db.execute('PRAGMA user_version').fetchone()[0]==1:
+        return db
     db.execute("""CREATE TABLE IF NOT EXISTS jobs (
         id INTEGER PRIMARY KEY, package TEXT, status TEXT, updated DEFAULT CURRENT_TIMESTAMP)""")
     db.execute("CREATE TABLE IF NOT EXISTS approvals (package TEXT PRIMARY KEY,title TEXT,publisher TEXT)")
     ops.init(db)
+    db.execute('PRAGMA user_version=1')
     return db
 
 def approved(db):
@@ -132,16 +137,20 @@ def enqueue(db, package):
         ops.audit(db,'install',package,'kubectl')
 
 def process(db):
+    if ops.setting(db,'pause'):
+        return False
+    row = db.execute("SELECT id,package FROM jobs WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
+    if not row:
+        return False
+    available=ops.storage(state)
     with db:
         db.execute('BEGIN IMMEDIATE')
         if ops.setting(db,'pause'):
             return False
-        row = db.execute("SELECT id,package FROM jobs WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
-        if not row:
+        if not ops.capacity(db,available):
             return False
-        if not ops.capacity(db,state):
+        if not db.execute("UPDATE jobs SET status='running',updated=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",row[:1]).rowcount:
             return False
-        db.execute("UPDATE jobs SET status='running',updated=CURRENT_TIMESTAMP WHERE id=?",row[:1])
     try:
         subprocess.run(['python3','/lab/play.py','install',row[1]],timeout=240,check=True)
         status = 'awaiting scan'
@@ -188,8 +197,9 @@ def run(db):
                 publish()
                 inventory=json.loads((state/'discovery.json').read_text())
                 reconcile(db,inventory)
+                available=ops.storage(state)
                 with db:
-                    ops.capacity(db,state)
+                    ops.capacity(db,available)
                     ops.put(db,'published',int(time.time()))
                     if not result.returncode:
                         ops.put(db,'last_ok',int(time.time()))
@@ -220,7 +230,7 @@ if __name__=='__main__':
         path.replace(path.parent/'login')
         print(code)
     elif args==['worker']:
-        run(connect())
+        run(connect(worker=True))
     elif args==['status']:
         for row in connect().execute('SELECT * FROM jobs ORDER BY id DESC LIMIT 30'):
             print(*row)
