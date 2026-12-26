@@ -1,0 +1,28 @@
+---
+name: Play Lab checks
+on:
+  pull_request:
+    paths:
+      - kubernetes/apps/home/android-lab/**
+      - .github/workflows/playlab.yaml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kubernetes/apps/home/android-lab/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest test_manager test_play
+      - run: node --test test.mjs access.test.mjs
+      - run: |
+          bash -n boot.sh
+          bash -n desktop-deps.sh
+          for path in *.mjs catalogue/controls.js refresh/stage.mjs; do node --check "$path"; done
+          kubectl kustomize . >/dev/null
+          test ! -e apps.json
+          test ! -e catalogue/metadata.json.gz

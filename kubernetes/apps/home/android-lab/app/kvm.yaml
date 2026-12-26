@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: android-kvm
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels: {app: android-kvm}
+  template:
+    metadata:
+      labels: {app: android-kvm}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: stanton-03}
+      automountServiceAccountToken: false
+      containers:
+        - name: plugin
+          image: docker.io/squat/generic-device-plugin:0.3.0@sha256:6c3365006b4319e95ee76fd3bf0fab3230262843d4b6643575533b407756c598
+          args:
+            - --device
+            - '{"name":"kvm","groups":[{"paths":[{"path":"/dev/kvm"}]}]}'
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: plugins, mountPath: /var/lib/kubelet/device-plugins}
+            - {name: kvm, mountPath: /dev/kvm, readOnly: true}
+      volumes:
+        - name: plugins
+          hostPath: {path: /var/lib/kubelet/device-plugins, type: Directory}
+        - name: kvm
+          hostPath: {path: /dev/kvm, type: CharDevice}

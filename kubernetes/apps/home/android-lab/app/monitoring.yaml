@@ -1,0 +1,41 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: playlab, namespace: home}
+spec:
+  selector:
+    matchLabels: {app: android-lab}
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 60s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: playlab, namespace: home}
+spec:
+  groups:
+    - name: playlab
+      rules:
+        - alert: PlayLabInventoryStale
+          expr: absent(playlab_last_success_seconds) or time() - playlab_last_success_seconds > 1800
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: Play Lab missed two inventory cycles or is unavailable
+        - alert: PlayLabStorageLow
+          expr: playlab_available_bytes < 2147483648
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: Play Lab has less than 2 GiB free
+        - alert: PlayLabQueueBlocked
+          expr: playlab_paused == 1 or playlab_oldest_request_seconds > 3600
+          for: 15m
+          labels: {severity: warning}
+          annotations:
+            summary: Check the Play Lab install queue
+        - alert: PlayLabBackupStale
+          expr: absent(volsync_volume_out_of_sync{obj_name="android-lab",obj_namespace="home"}) or volsync_volume_out_of_sync{obj_name="android-lab",obj_namespace="home"} > 0
+          for: 12h
+          labels: {severity: warning}
+          annotations:
+            summary: Verify Android lab backup status

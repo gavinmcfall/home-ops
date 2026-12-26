@@ -10,6 +10,7 @@ components:
 resources:
   # Applications
   - ./affine/ks.yaml
+  - ./android-lab/ks.yaml
   - ./anytype/ks.yaml
   - ./apk-integrity/ks.yaml
   - ./atuin/ks.yaml

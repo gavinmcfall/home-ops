@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play Lab</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101718;color:#f6faf9;margin:0;font:15px system-ui;display:flex;flex-direction:column;height:100dvh}
+header,nav{display:flex;justify-content:center;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
+header{gap:18px}#state{color:#82e3bf}
+section{flex:1;min-height:0;position:relative}
+#phone{position:absolute;overflow:hidden;background:black;left:50%;top:50%;transform:translate(-50%,-50%)}
+main{position:absolute}
+button{font:inherit;background:#243638;color:inherit;border:1px solid #436965;border-radius:8px;cursor:pointer;padding:8px 13px}
+button:hover{background:#385352}button:disabled{opacity:.55;cursor:default}
+#paste{background:#92efd0;color:#09231d;font-weight:650}
+#hint{font-size:13px;color:#c6dbd6;margin:0 auto;text-align:center;padding:0 8px 9px}
+dialog{background:#19312d;color:white;border:1px solid #436965;border-radius:12px;max-width:min(94vw,400px)}
+dialog::backdrop{background:#000a}input{font:inherit;width:100%;padding:10px;margin:10px 0}
+</style>
+<header><strong>Play Lab</strong><span id="state" role="status">Connecting…</span><button id="full">Full screen</button></header>
+<section><div id="phone"><main></main></div></section>
+<nav>
+<button data-action="back">← Back</button><button data-action="home">Home</button>
+<button data-action="wake">Wake</button><button data-action="close">Close menu</button>
+<button id="paste">Paste</button>
+</nav>
+<p id="hint" role="status">Click a phone field, then Paste or Ctrl+V. Drag to scroll.</p>
+<dialog><form><label>Paste a single line here with Ctrl+V<input type="password" autocomplete="off" maxlength="512" spellcheck="false"></label>
+<button type="button" id="cancel">Cancel</button> <button>Send to phone</button></form></dialog>
+<script nonce="TOKEN" type="module">
+import RFB from '/core/rfb.js';
+const $=s=>document.querySelector(s);
+const main=$('main'),state=$('#state'),hint=$('#hint'),dialog=$('dialog'),field=$('input');
+const rfb=new RFB(main,(location.protocol==='https:'?'wss://':'ws://')+location.host+'/display/TOKEN');
+rfb.scaleViewport=true;
+rfb.resizeSession=false;
+let connected=false,typing=false;
+function layout(){
+ const box=$('section'),phone=$('#phone');
+ const s=Math.min(box.clientWidth/720,box.clientHeight/1280);
+ phone.style.width=720*s+'px';phone.style.height=1280*s+'px';
+ main.style.cssText='width:'+Math.ceil(840*s)+'px;height:'+Math.ceil(1380*s)+'px;left:'+(-24*s)+'px;top:'+(-40*s)+'px';
+}
+new ResizeObserver(layout).observe($('section'));layout();
+rfb.addEventListener('connect',()=>{connected=true;state.textContent='Connected';rfb.focus()});
+rfb.addEventListener('disconnect',()=>{connected=false;state.textContent='Disconnected · reload to reconnect'});
+$('#full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+ catch{hint.textContent='Use F11 to toggle full screen.'}
+ rfb.focus();
+};
+document.onfullscreenchange=()=>$('#full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+async function action(name){
+ if(typing||!connected)return;
+ try{
+ const res=await fetch('/action/'+name,{method:'POST',headers:{'X-Lab':'TOKEN'}});
+ if(!res.ok)throw Error();
+ hint.textContent=name==='close'?'Emulator menu dismissed. For Android menus use Back.':'Click a phone field, then Paste or Ctrl+V. Drag to scroll.';
+ }catch{hint.textContent='Control unavailable. Reload to reconnect.'}
+ rfb.focus();
+}
+for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>action(b.dataset.action);
+async function typeText(text){
+ if(!connected||typing)return;
+ text=text.replace(/\r?\n$/,'');
+ if(!text||text.length>512||/[^ -~]/.test(text)){
+   hint.textContent='Paste one line of up to 512 English letters, digits, spaces or keyboard symbols.';return;
+ }
+ typing=true;$('#paste').disabled=true;rfb.focus();
+ try{
+ for(const ch of text){
+   if(!connected)break;
+   rfb.sendKey(ch.charCodeAt(0));
+   await new Promise(resolve=>setTimeout(resolve,28));
+ }
+ hint.textContent='Check the phone field before continuing.';
+ }finally{typing=false;$('#paste').disabled=false}
+}
+$('#paste').onclick=async()=>{
+ if(!connected)return;
+ try{await typeText(await navigator.clipboard.readText())}
+ catch{dialog.showModal();field.focus()}
+};
+dialog.onclose=()=>{field.value='';rfb.focus()};
+$('#cancel').onclick=()=>dialog.close();
+$('form').onsubmit=e=>{e.preventDefault();const text=field.value;field.value='';dialog.close();typeText(text)};
+window.addEventListener('keydown',e=>{
+ if(dialog.open)return;
+ if(e.key==='Escape'&&!document.fullscreenElement){e.preventDefault();e.stopImmediatePropagation();action('back');return}
+ if(e.key==='Control'||e.key==='Meta'||((e.ctrlKey||e.metaKey)&&e.code==='KeyV'))e.stopImmediatePropagation();
+},true);
+window.addEventListener('paste',e=>{
+ if(dialog.open)return;
+ e.preventDefault();e.stopImmediatePropagation();typeText(e.clipboardData.getData('text/plain'));
+},true);
+</script>
+</html>

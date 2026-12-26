@@ -1,0 +1,30 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: android-lab
+  namespace: home
+spec:
+  path: ./kubernetes/apps/home/android-lab/app
+  dependsOn:
+    - name: apk-integrity
+    - name: volsync
+      namespace: storage
+  prune: true
+  deletionPolicy: Orphan
+  force: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: android-lab
+      namespace: home
+  interval: 30m
+  retryInterval: 2m
+  timeout: 10m
+  postBuild:
+    substitute:
+      APP: android-lab
