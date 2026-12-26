@@ -40,7 +40,7 @@ spec:
             # (NovelUpdates + translator sites) as EPUBs. SQLite in /data.
             image:
               repository: ghcr.io/lncrawl/lightnovel-crawler
-              tag: 4.14.0@sha256:7ef56dce9521847798d68f4d73eb3e899a5dd2e18ce6ae60ced6a5485babc53b
+              tag: 4.15.2@sha256:f8e4039b4fd2578e157d89a3503f5d324cd2b2e9407a1ccc767d30668831134b
             args: ["-ll", "server", "-p", "8080"]
             env:
               LNCRAWL_DATA_PATH: /data
