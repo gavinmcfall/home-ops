@@ -160,7 +160,8 @@ class TestQueue(unittest.TestCase):
             self.assertFalse(manager.process(db))
             lookup.assert_not_called()
         manager.dashboard(db,'resume','-')
-        with patch('campaign.lookup',return_value=('Verified','https://example.org/')),patch('operations.storage',return_value=(2**35,2**35)),patch('manager.subprocess.run',side_effect=subprocess.CalledProcessError(10,'install')):
+        skips=[subprocess.CalledProcessError(code,'install') for code in (10,12,10,10,10)]
+        with patch('campaign.lookup',return_value=('Verified','https://example.org/')),patch('operations.storage',return_value=(2**35,2**35)),patch('manager.subprocess.run',side_effect=skips):
             for _ in range(5):
                 self.assertTrue(manager.process(db))
                 self.assertFalse(operations.setting(db,'pause'))
@@ -169,7 +170,8 @@ class TestQueue(unittest.TestCase):
         self.assertEqual(result['mode'],'Finished')
         self.assertEqual(result['upcoming'],[])
         self.assertEqual(result['recent'][0],('org.demo.six','Unavailable on device'))
-        self.assertEqual(result['counts'],{'Publisher link unconfirmed':1,'Paid or unverified':1,'Unavailable on device':5})
+        self.assertEqual(result['counts'],{'Publisher link unconfirmed':1,'Paid or unverified':1,'Unavailable on device':4,'Skipped system app':1})
+        self.assertEqual(db.execute('SELECT status FROM jobs WHERE id=2').fetchone(),('Skipped system app',))
         self.assertEqual(db.execute('SELECT count(*) FROM jobs').fetchone(),(5,))
 
     def test_publisher(self):
