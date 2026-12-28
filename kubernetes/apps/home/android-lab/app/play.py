@@ -122,6 +122,35 @@ def stable_listing(app):
     raise RuntimeError('Check Play before resuming. No tap sent.')
 
 
+def download_choice(xml,app):
+    start,end=xml.find('<hierarchy'),xml.rfind('</hierarchy>')
+    if start<0 or end<0:
+        return False
+    nodes=list(ElementTree.fromstring(xml[start:end+12]).iter('node'))
+    if any(n.get('package') not in (STORE,'com.android.systemui') for n in nodes):
+        return False
+    labels=[n.get('text') for n in nodes if n.get('package')==STORE and n.get('text')]
+    if len(labels)!=5 or not re.fullmatch(r'App size: [\d.,]+ [KMG]B',labels[1]):
+        return False
+    return labels==['Download '+app['title'],labels[1],'Now (over any network)\nData charges may apply',
+                    'When Wi-Fi is available','OK']
+
+
+def dismiss_download_choice(app):
+    def focused():
+        return any('mCurrentFocus=' in line and ' '+STORE+'/com.google.android.finsky.billing.acquire.SheetUiBuilderHostActivity}' in line
+                   for line in adb('shell','dumpsys','window').splitlines())
+    if not focused() or not download_choice(adb('exec-out','uiautomator','dump','/dev/tty'),app) or not focused():
+        return
+    # Back dismisses the choice without selecting a network or confirming charges.
+    adb('shell','input','keyevent','4')
+    time.sleep(1)
+    if not installed(app['id']) and target(app):
+        raise SystemExit(13)
+    if not installed(app['id']):
+        raise RuntimeError('Download choice unresolved. Check Play before resuming.')
+
+
 def install(app):
     pkg = app['id']
     if system_app(pkg):
@@ -138,10 +167,12 @@ def install(app):
     if not any('mCurrentFocus=' in line and ' '+STORE+'/' in line for line in focus.splitlines()):
         raise RuntimeError('Google Play lost focus. No tap sent.')
     adb('shell','input','tap',*map(str,point))
-    for _ in range(135):
+    for attempt in range(135):
         time.sleep(3)
         if installed(pkg):
             return 'installed from Google Play'
+        if attempt in (0,2,6,15,40,90,134):
+            dismiss_download_choice(app)
     raise RuntimeError('Install pending or needs manual review. No retries or prompts accepted.')
 
 
