@@ -61,6 +61,11 @@ def listing_target(xml, app):
     return None
 
 
+def system_app(pkg):
+    # Android applies a substring filter. Only the exact package may be skipped.
+    return 'package:'+pkg in adb('shell','pm','list','packages','-s',pkg).splitlines()
+
+
 def installed(pkg):
     for row in adb('shell','pm','list','packages','-i',pkg).splitlines():
         if row.split()[:1] == ['package:'+pkg]:
@@ -119,6 +124,8 @@ def stable_listing(app):
 
 def install(app):
     pkg = app['id']
+    if system_app(pkg):
+        raise SystemExit(12)
     if installed(pkg):
         return 'already installed from Google Play'
     adb('shell','am','start','-W','-a','android.intent.action.VIEW',

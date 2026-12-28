@@ -15,6 +15,19 @@ XML = """<hierarchy>
 
 
 class Check(unittest.TestCase):
+    def test_system_app_skipped_before_opening_play(self):
+        with patch.object(play,'adb',return_value='package:'+APP['id']) as adb:
+            with self.assertRaises(SystemExit) as result:
+                play.install(APP)
+            self.assertEqual(result.exception.code,12)
+            adb.assert_called_once_with('shell','pm','list','packages','-s',APP['id'])
+
+    def test_non_play_install_still_requires_review(self):
+        responses=['package:'+APP['id']+'.other','package:'+APP['id']+' installer=null']
+        with patch.object(play,'adb',side_effect=responses):
+            with self.assertRaisesRegex(RuntimeError,'another source'):
+                play.install(APP)
+
     def test_install(self):
         calls = []
         def adb(*args):
