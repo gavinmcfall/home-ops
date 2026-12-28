@@ -163,13 +163,13 @@ def process(db):
         status = 'awaiting scan'
     except subprocess.SubprocessError as exc:
         skip={10:'Unavailable on device',11:'Listing needs review'}.get(getattr(exc,'returncode',None))
-        status = 'Skipped system app' if getattr(exc,'returncode',None)==12 else 'review'
+        status = {12:'Skipped system app',13:'Download needs Wi-Fi'}.get(getattr(exc,'returncode',None),'review')
     with db:
         db.execute("UPDATE jobs SET status=?,updated=CURRENT_TIMESTAMP WHERE id=?",(status,row[0]))
         ops.audit(db,status,row[1])
         if status=='awaiting scan' and result.stdout.strip()==row[1]+' installed from Google Play':
             ops.put(db,'fresh_job',row[0])
-        if status=='Skipped system app':
+        if status in ('Skipped system app','Download needs Wi-Fi'):
             campaign.mark(db,row[0],status)
         elif status=='review':
             automated=campaign.mark(db,row[0],skip or 'Check Play prompt')

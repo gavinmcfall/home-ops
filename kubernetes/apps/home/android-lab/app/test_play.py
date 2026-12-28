@@ -15,6 +15,20 @@ XML = """<hierarchy>
 
 
 class Check(unittest.TestCase):
+    def test_download_choice(self):
+        labels=['Download Sample','App size: 283 MB','Now (over any network)&#10;Data charges may apply','When Wi-Fi is available','OK']
+        sheet='<hierarchy>'+''.join(f'<node package="com.android.vending" text="{s}"/>' for s in labels)+'</hierarchy>'
+        focus='mCurrentFocus=Window{abc u0 com.android.vending/com.google.android.finsky.billing.acquire.SheetUiBuilderHostActivity}'
+        for changed in (sheet.replace('Sample','Other'),sheet.replace('OK','Buy'),sheet.replace('OK','Sign in')):
+            with patch.object(play,'adb',side_effect=[focus,changed]) as adb:
+                play.dismiss_download_choice(APP)
+                self.assertEqual(adb.call_count,2)
+        with patch.object(play,'adb',side_effect=[focus,sheet,focus,'','',XML]) as adb,patch.object(play.time,'sleep'):
+            with self.assertRaises(SystemExit) as result:
+                play.dismiss_download_choice(APP)
+            self.assertEqual(result.exception.code,13)
+            self.assertEqual(adb.call_args_list[3].args,('shell','input','keyevent','4'))
+
     def test_system_app_skipped_before_opening_play(self):
         with patch.object(play,'adb',return_value='package:'+APP['id']) as adb:
             with self.assertRaises(SystemExit) as result:
