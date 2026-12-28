@@ -34,13 +34,47 @@ spec:
           nfsMount: "true"
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          # lncrawl resets the admin password from /data/config.json on every
+          # start and reads no env var for it, so write the 1Password value into
+          # the config before the app boots.
+          set-admin-password:
+            image: &image
+              repository: ghcr.io/lncrawl/lightnovel-crawler
+              tag: 4.14.0@sha256:7ef56dce9521847798d68f4d73eb3e899a5dd2e18ce6ae60ced6a5485babc53b
+            command: ["/app/.venv/bin/python", "-c"]
+            args:
+              - |
+                import json, os, pathlib
+                password = os.environ["LNCRAWL_ADMIN_PASSWORD"]
+                if not password:
+                    raise SystemExit("LNCRAWL_ADMIN_PASSWORD is empty")
+                path = pathlib.Path("/data/config.json")
+                config = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+                config.setdefault("app", {})["admin_password"] = password
+                tmp = path.with_suffix(".json.init")
+                tmp.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
+                os.replace(tmp, path)
+            env:
+              LNCRAWL_ADMIN_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: lncrawl-secret
+                    key: LNCRAWL_ADMIN_PASSWORD
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
         containers:
           app:
             # Lightnovel Crawler — web UI for fetching fan-translated web novels
             # (NovelUpdates + translator sites) as EPUBs. SQLite in /data.
-            image:
-              repository: ghcr.io/lncrawl/lightnovel-crawler
-              tag: 4.14.0@sha256:7ef56dce9521847798d68f4d73eb3e899a5dd2e18ce6ae60ced6a5485babc53b
+            image: *image
             args: ["-ll", "server", "-p", "8080"]
             env:
               LNCRAWL_DATA_PATH: /data
