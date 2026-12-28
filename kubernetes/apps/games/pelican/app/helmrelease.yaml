@@ -45,7 +45,7 @@ spec:
           install-plugin-deps:
             image:
               repository: ghcr.io/pelican/panel
-              tag: v1.0.0@sha256:3d7cb56d01cf4f4e90a19a19db859d6606c439015e93bd792450eaa717a0fb17
+              tag: v1.0.1@sha256:52f8f37351245bf7f8d6ac9a719f6797bf2025399c5116e4f31cc54716f8482f
             env:
               COMPOSER_VENDOR_DIR: /mnt/vendor
             command:
@@ -75,7 +75,7 @@ spec:
           app:
             image:
               repository: ghcr.io/pelican/panel
-              tag: v1.0.0@sha256:3d7cb56d01cf4f4e90a19a19db859d6606c439015e93bd792450eaa717a0fb17
+              tag: v1.0.1@sha256:52f8f37351245bf7f8d6ac9a719f6797bf2025399c5116e4f31cc54716f8482f
             env:
               XDG_DATA_HOME: /pelican-data
               FILAMENT_UPLOADABLE_AVATARS: "true"
