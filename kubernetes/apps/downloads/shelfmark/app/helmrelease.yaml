@@ -92,6 +92,13 @@ spec:
               # built-in bypass (USE_CF_BYPASS, default true) must stay on.
               DIRECT_DOWNLOAD_ENABLED: "true"
               OCEANOFPDF_MIRROR_URLS: https://oceanofpdf.com
+              # OceanofPDF only searches when it is in the slow-source list; the list saved in
+              # the UI predates the provider, which Shelfmark reads as switched off. OceanofPDF
+              # first; the AA entries stay in case it comes back.
+              SOURCE_PRIORITY: >-
+                [{"id": "oceanofpdf", "enabled": true}, {"id": "welib", "enabled": true},
+                {"id": "zlib", "enabled": true}, {"id": "aa-slow-nowait", "enabled": true},
+                {"id": "aa-slow-wait", "enabled": true}]
               # Soulseek through the existing slskd (downloads/slskd, behind its own VPN).
               # Same NFS share mounted at the same /media path, so no path mapping. Isolated
               # folder keeps Shelfmark's files apart from Soularr's music.
