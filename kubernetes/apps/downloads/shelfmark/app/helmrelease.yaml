@@ -81,6 +81,23 @@ spec:
               # torrents (and their partial data) from qBittorrent after 6h.
               # 0 turns it off: nothing here removes a torrent from qBittorrent.
               STALE_TORRENT_HOURS: "0"
+              # --- Sources that replace Anna's Archive (offline since 2026-12, calibrain/shelfmark#1881) ---
+              # Direct Download's own search went through AA, and the Z-Library/LibGen/Welib mirrors
+              # only download what an AA search found. These search on their own.
+              # LibGen search: mirrors from open-slum.org 2026-12-29 (.gl/.la/.vg up behind
+              # Cloudflare; .bz and .li down). Tried in order.
+              LIBGEN_SEARCH_ENABLED: "true"
+              LIBGEN_MIRROR_URLS: https://libgen.gl,https://libgen.la,https://libgen.vg
+              # OceanofPDF: Direct Download searches it directly; behind Cloudflare, so the
+              # built-in bypass (USE_CF_BYPASS, default true) must stay on.
+              DIRECT_DOWNLOAD_ENABLED: "true"
+              OCEANOFPDF_MIRROR_URLS: https://oceanofpdf.com
+              # Soulseek through the existing slskd (downloads/slskd, behind its own VPN).
+              # Same NFS share mounted at the same /media path, so no path mapping. Isolated
+              # folder keeps Shelfmark's files apart from Soularr's music.
+              SLSKD_ENABLED: "true"
+              SLSKD_URL: http://slskd.downloads.svc.cluster.local
+              SLSKD_ISOLATE_DOWNLOADS: "true"
             envFrom:
               # AA_DONATOR_KEY + OIDC_CLIENT_ID/SECRET + SHELFMARK_API_KEY from the ExternalSecret.
               # SHELFMARK_API_KEY (Bearer or X-Api-Key) acts as the first admin user, not an OIDC user.
@@ -132,7 +149,7 @@ spec:
           gethomepage.dev/name: Shelfmark
           gethomepage.dev/app: *app
           gethomepage.dev/icon: mdi-book-arrow-down
-          gethomepage.dev/description: Anna's Archive / IRC book downloader
+          gethomepage.dev/description: LibGen / OceanofPDF / Soulseek / IRC book downloader
           internal-dns.alpha.kubernetes.io/target: internal.${SECRET_DOMAIN}
         hostnames:
           - "{{ .Release.Name }}.${SECRET_DOMAIN}"
