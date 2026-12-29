@@ -105,6 +105,9 @@ spec:
               SLSKD_ENABLED: "true"
               SLSKD_URL: http://slskd.downloads.svc.cluster.local
               SLSKD_ISOLATE_DOWNLOADS: "true"
+              # Webshare.cz: searches by file name for ebooks and audiobooks; login from the
+              # ExternalSecret.
+              WEBSHARE_ENABLED: "true"
             envFrom:
               # AA_DONATOR_KEY + OIDC_CLIENT_ID/SECRET + SHELFMARK_API_KEY from the ExternalSecret.
               # SHELFMARK_API_KEY (Bearer or X-Api-Key) acts as the first admin user, not an OIDC user.
@@ -156,7 +159,7 @@ spec:
           gethomepage.dev/name: Shelfmark
           gethomepage.dev/app: *app
           gethomepage.dev/icon: mdi-book-arrow-down
-          gethomepage.dev/description: LibGen / OceanofPDF / Soulseek / IRC book downloader
+          gethomepage.dev/description: LibGen / OceanofPDF / Soulseek / Webshare / IRC book downloader
           internal-dns.alpha.kubernetes.io/target: internal.${SECRET_DOMAIN}
         hostnames:
           - "{{ .Release.Name }}.${SECRET_DOMAIN}"
