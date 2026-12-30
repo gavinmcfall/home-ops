@@ -28,5 +28,3 @@ spec:
       APP: *app
       VOLSYNC_CAPACITY: 5Gi
       VOLSYNC_MINUTE: "27"
-      VOLSYNC_UID: '5984'
-      VOLSYNC_GID: '5984'
