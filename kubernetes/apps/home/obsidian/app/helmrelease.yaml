@@ -59,7 +59,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 5984
         runAsGroup: 5984
-        fsGroup: 5984
+        fsGroup: 568
         seccompProfile:
           type: RuntimeDefault
     service:
