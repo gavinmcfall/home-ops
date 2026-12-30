@@ -4,10 +4,16 @@ kind: Kustomization
 resources:
   - ./secret.sops.yaml
   - ./helmrelease.yaml
+  - ./sync.yaml
+  - ./obsidian-sync-auth.sops.yaml
+  - ./obsidian-sync-devices.sops.yaml
 components:
   - ../../../../components/volsync/nfs-truenas-relaxed
   - ../../../../components/priority/priority-10
 configMapGenerator:
+  - name: obsidian-sync-config
+    files:
+      - nginx.conf
   - name: obsidian-config
     files:
       - livesync.ini

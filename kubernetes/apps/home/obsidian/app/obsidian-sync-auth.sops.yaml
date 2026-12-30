@@ -1,0 +1,22 @@
+stringData:
+    backend.conf: ENC[AES256_GCM,data:NfNxFb+WJCZoEO7grV0MVfoKS5WIaYWJKGYWBS3Fj+86GMC5YlfGJgdLlrWmgHbkERNYXZjOLFgCiyysnDohn5NdvsLF7icrOJAoEsTdSGIlABtgVacu7WI0bFaQF1hiYJHdBndpFzqE69H9sJ9qIWo/WM9WJPEGQ/FcN/dd7yu6MK6xvnyNvUseZ/xk,iv:ahAwOb6UcSq55V8d9ibq3NWPKAVlnGKmWBojfl1tLCQ=,tag:HyzhNoc+p1rwx88LUsbh9g==,type:str]
+    users: ENC[AES256_GCM,data:bbEEpuYUAl/G7iBm7J3hZjiADe5X5SRQVXehvvrlMovAh92GWY//wPhtXdCBWCWX8pRwt4o6Fp9Kv2N3aA0x5Fu4Q+Xi7mXjTmrU5TGWNJAxMD+d1sBE/llO8FDMn9CCfZShtQnLkTwkA9D1H0FHM2YI8nj+Eb4nRQ+gZ/IW1sy/924rCFgqrK425rRSFaKoT9c0T3r1y9NP57vuqVSDVrH3dUVvgpU+pAlE+NrhzPmmzVRy43gebN6xI6lnQ6+p/kdVVjO5mSos3Hbc3+YkZeUYWmrxEztqbFEQeoaLD+ZpjGbqUwSSDE+vh5li0risowkQB8TBm8xo/qr9CKdyq9ahMg2Wayzq6W+oZ+Q8GzW71n/m3i00oOGvEzAOn9gBSJSQq91aSOGRvxhZ8P5DEc51BeeFFiUQx3YY8BeYgvOdAvaGcos/Owko/v88IdeORCmGHx7y/bAA1nCXd6d7RWEfQ8M0Ek8B2E8Qcd+GKIdTYDWvBZfVVsfjOPoknPkhV3pzbnBWtbUdXQxfC1h8+BMdiU6u7hvYnul+Q6gC5CVN+10oMXvE9DbvmChQepX941/CnQ41a6d/wkLxlIFal33/7MzKNCCSlYzcLMBR7OI31s9BAts5g75RpWc=,iv:OK3kZjhvcamd9Or9LrbuSbSy6xTiL23JvDjA18UYOWY=,tag:/+v8Ko54qqWW81MgqbbzGg==,type:str]
+metadata:
+    name: obsidian-sync-auth
+kind: Secret
+apiVersion: v1
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBCSWhLeUdvNGpUWlliU0dy
+            OUpEZEZjMDE2dWpaeXJqbW9FdExJZ3dtZG1BCnEyZFVZTnlCb0ZiVWlJY0RKN0tP
+            cWU5YzIxZE9taXdjNVJJSFl2SHNtb0kKLS0tIEkraHo4bDhmdGFvTFFxcmJ2NkF4
+            R1RUaXYzcVpkLzZHcnhwQUNoK25lOEEK8rdPwkN69NB4NQ6ApJt82k5leZz81Xfi
+            Yj5CIb2LJ7sxBhy7+goVL+DVDu/SLH66de1PEHgCYgC9dDP+OG4BjA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1s3dkl4qn66zsj38zl4nkjdw8c6j4d9v8ddd9vwajcfjrz04s2fgsgg3lxy
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-30T20:16:37Z"
+    mac: ENC[AES256_GCM,data:QfEmN6vWw2saqVIMvArS17gQIbGq2A821Q9edymRqn/kMsbGKREhUY7nXpU2yEUimKc0AWN/xS0dN8yO442p3Fvk3XLULbTOmftBMdZ0L9zWkBIvNp5Tu2a9k9BeyMMbFXz+nk7loR0tvKoKbFKluXTnI4pZ4mUzmV0tFEf7be0=,iv:tD+fbmiMLKWjEVVQ7CTC5zSDDJMG5gYibad9jeMCMic=,tag:cstLOf8qIFk38eyFIHEZeQ==,type:str]
+    version: 3.13.1

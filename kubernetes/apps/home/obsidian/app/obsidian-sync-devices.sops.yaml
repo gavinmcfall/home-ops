@@ -1,0 +1,24 @@
+stringData:
+    gavin-desktop: ENC[AES256_GCM,data:aWbNrqvGSE6SBMbItchZomDht825Da6fEyGS3ydNfD+pyZt8P0f4wVwwn0fLqXeD1ieuThZmNJgbOovrNc7gCg==,iv:/PJpWHWhnYyGD87mmu4wxlNYuxv2HOI6j2DtLmMaAI8=,tag:NxdoFH/cj25k7jn5tpBkvQ==,type:str]
+    gavin-phone: ENC[AES256_GCM,data:LTyk5kvr/Jh876BH/Y5PT8XuWRd9hPvhawJf4BLQL5THBQUlLhZtUbgycWAjy+J7aXMlM/iuLJLN5lpvJaMC3A==,iv:2jfYYKJlKDs68Go36Y2+tDQQmQ4sN5/Zaz+ZOTP2XbE=,tag:C6tatsMJdXL9ESHEFRt+RQ==,type:str]
+    gavin-work: ENC[AES256_GCM,data:18bRBJFHuur5uKztilH+EXXnZiuyxYLSCqg5d0pzMZ3u8IkBGKYyfTAK4egppiz8NOmDwlbOIxrgOU68Z77Mwg==,iv:o1ZcAHrHYExvty4/7J3GkcZMs0mvu2oVdwyxVrXI/wo=,tag:Pwo/0LKYy+OK4sqf9AIh6Q==,type:str]
+    gavin-ipad: ENC[AES256_GCM,data:9DUAcIGuPjX9AbUkSvGf68zHkXze31fbJMQ65VSdV3c/Upwo0sJLp8GKGPZgby+w45SQ2CX6ayHHBkHlXYFxrw==,iv:vg0yurXU8lecf4sdHXFL5+/WGXoA33/xYW0JUnCtbrM=,tag:yIHyzuL3wUEeT9F0BDxTlw==,type:str]
+metadata:
+    name: obsidian-sync-devices
+kind: Secret
+apiVersion: v1
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSArQ2J1S2FWY1YyamVBN2pS
+            SktpM0s0Vi9vVW5UcUV1LzV5Y1JwL0QvWjN3Cm9ZUjVNUk5HTmZkaVdMT2p5V0ZV
+            WWFDdU83OG5BcCtHcVh3WXJXL21nUU0KLS0tIDR0SVB3dVFlNE5ndi8zbUFPZng3
+            cStDYjNmR1c4cFlMdkF0M21XVTBNb3MKM0yTHySbHpzTdI+11njRZwWphS+vZJWy
+            9R+BwzuNaBoxTpdEeRXlg3EKyaqSnMIYKHoIBxEsID3Iubo52BGc6g==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1s3dkl4qn66zsj38zl4nkjdw8c6j4d9v8ddd9vwajcfjrz04s2fgsgg3lxy
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-30T20:16:37Z"
+    mac: ENC[AES256_GCM,data:ennCSRlOIEsQsOdzQWh+v47nqrEo2UnQy5F86nbZDDIWkkvpVlUqNvyVv0xE2BeuFMdJf3MAh2Fs+DHd0fxd4lbaBRaJNwdonRImSERFKKL9celSsKry1wSRUPxroRGQoWDBd0PPgDSh2zqfQzQ0YlDblhAiPNFE/opv6BXTQ1g=,iv:KOvLV3iiTitM1/7oyoRaSDMIMKUlx1niFxd4fKz8PNQ=,tag:tP9jHM9EBC1inQms7tohsg==,type:str]
+    version: 3.13.1
