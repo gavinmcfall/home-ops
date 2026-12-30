@@ -29,6 +29,7 @@ resources:
   - ./manyfold/ks.yaml
   # - ./nerdz-landing/ks.yaml  # retired → Cloudflare Worker 2026-05-26; Flux prunes the pod. Files kept for rollback — delete the dir after confidence.
   - ./p4k-scanner/ks.yaml
+  - ./obsidian/ks.yaml
   - ./paperless/ks.yaml
   - ./searxng/ks.yaml
   - ./smtp-relay/ks.yaml
