@@ -1,0 +1,95 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: obsidian
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      obsidian:
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/library/couchdb
+              tag: 3.5.4@sha256:5f8a06dd9abc87a90bebd86aee882d402314d68ebc3149b916f82677d63ade8e
+            envFrom:
+              - secretRef:
+                  name: obsidian-secret
+            lifecycle:
+              postStart:
+                exec:
+                  command: ["/bin/sh", "/opt/bootstrap.sh"]
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5984
+                  timeoutSeconds: 4
+                  periodSeconds: 10
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 5984
+        runAsGroup: 5984
+        fsGroup: 5984
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: obsidian
+        ports:
+          http:
+            port: 5984
+    route:
+      app:
+        annotations:
+          internal-dns.alpha.kubernetes.io/target: internal.${SECRET_DOMAIN}
+        hostnames:
+          - "obsidian.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: internal
+            namespace: network
+            sectionName: https
+    persistence:
+      data:
+        existingClaim: obsidian
+        globalMounts:
+          - path: /opt/couchdb/data
+      config:
+        type: configMap
+        name: obsidian-config
+        globalMounts:
+          - path: /opt/couchdb/etc/local.d/10-livesync.ini
+            subPath: livesync.ini
+            readOnly: true
+          - path: /opt/bootstrap.sh
+            subPath: bootstrap.sh
+            readOnly: true
