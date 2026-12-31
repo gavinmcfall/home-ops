@@ -1,10 +1,13 @@
 {
   "mcpServers": {
     "kubernetes": {
-      "command": "/home/gavin/.nvm/versions/node/v22.21.1/bin/npx",
-      "args": ["-y", "kubernetes-mcp-server"],
+      "command": "npx",
+      "args": [
+        "-y",
+        "kubernetes-mcp-server@0.2.0"
+      ],
       "env": {
-        "KUBECONFIG": "/home/gavin/home-ops/kubeconfig"
+        "KUBECONFIG": "./kubeconfig"
       }
     }
   }
