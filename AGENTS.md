@@ -149,7 +149,7 @@ This is a Kubernetes homelab managed using:
 
 ### Directory Structure
 ```
-/home/gavin/home-ops/
+./
 ├── docs/
 │   └── ai-context/              # 📚 Single source of truth for AI context
 │       ├── README.md

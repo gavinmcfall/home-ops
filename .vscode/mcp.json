@@ -2,7 +2,7 @@
   "servers": {
     "repoql": {
       "type": "stdio",
-      "command": "/home/gavin/mcp/repoql",
+      "command": "repoql",
       "args": [
         "mcp"
       ]
