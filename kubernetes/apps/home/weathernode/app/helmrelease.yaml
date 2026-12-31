@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: ghcr.io/centauri/weathernode
-              tag: v2026.12.0@sha256:1cd2d04f63e0485e3de5135ec1d9e122089cecd89b84bd4dc1e5b020d87f2927
+              tag: v2026.12.1@sha256:718d8e6ca2bbbafe7a2a04bf605b7077485b2846d6054483c969e3389b0f6c30
             env:
               APP_ENV: production
               APP_DEBUG: "false"
