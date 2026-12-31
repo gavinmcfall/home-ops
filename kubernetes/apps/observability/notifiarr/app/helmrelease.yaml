@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: ghcr.io/notifiarr/notifiarr
-              tag: v0.10.1@sha256:a9a298ed8d9d8a7abdab7c6ce7c04e3d8d63a7d542781905934a94e52347b628
+              tag: v0.12.0@sha256:e03611c08e8ae9ff3d30e47db65ee511637a33f2178f3f7dbc587d0fc51c5df2
             env:
               TZ: ${TIMEZONE}
             envFrom:
