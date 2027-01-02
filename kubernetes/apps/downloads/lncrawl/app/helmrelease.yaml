@@ -41,7 +41,7 @@ spec:
           set-admin-password:
             image: &image
               repository: ghcr.io/lncrawl/lightnovel-crawler
-              tag: 4.14.0@sha256:7ef56dce9521847798d68f4d73eb3e899a5dd2e18ce6ae60ced6a5485babc53b
+              tag: 4.19.1@sha256:6332799bf9afee7deccafd43d6cd6ca21831dd3f65fc7e795a3c50a4e2e2ed62
             command: ["/app/.venv/bin/python", "-c"]
             args:
               - |
